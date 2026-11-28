@@ -54,7 +54,7 @@ IS_WIN = os.name == "nt"
 DISCOVERY_PORT = 47801
 CREATE_NO_WINDOW = 0x08000000 if IS_WIN else 0
 
-CONFIG_DIR = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "PocketOps")
+CONFIG_DIR = os.environ.get("POCKETOPS_HOME") or os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "PocketOps")
 CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
 
 
