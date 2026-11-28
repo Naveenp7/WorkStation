@@ -286,6 +286,7 @@ class OpsStore extends ChangeNotifier {
         state = ConnState.unauthorized;
       } else if (_failures >= 2 || state != ConnState.online) {
         state = ConnState.offline;
+        _maybeRediscover();
       }
     } catch (e) {
       _failures++;
@@ -294,6 +295,44 @@ class OpsStore extends ChangeNotifier {
     } finally {
       _polling = false;
       notifyListeners();
+    }
+  }
+
+  DateTime? _lastRediscover;
+  bool _rediscovering = false;
+
+  /// The PC may have rebooted with a new Wi-Fi address (DHCP). Scan the
+  /// network and reconnect to the agent that still accepts our pairing code.
+  Future<void> _maybeRediscover() async {
+    final d = active;
+    if (d == null || _rediscovering) return;
+    if (_lastRediscover != null && DateTime.now().difference(_lastRediscover!).inSeconds < 30) return;
+    _rediscovering = true;
+    _lastRediscover = DateTime.now();
+    try {
+      final found = await discover();
+      found.sort((a, b) => (b.name == d.name ? 1 : 0) - (a.name == d.name ? 1 : 0));
+      for (final a in found) {
+        if (a.host == d.host && a.port == d.port) continue;
+        try {
+          final probe = Device(name: d.name, host: a.host, port: a.port, token: d.token);
+          final r = await _req('GET', '/api/ping', device: probe, timeout: const Duration(seconds: 3));
+          if (r['auth'] == true) {
+            d
+              ..host = a.host
+              ..port = a.port;
+            await _db.put('devices', d.id, d.toJson());
+            _failures = 0;
+            state = ConnState.connecting;
+            notifyListeners();
+            _poll(force: true);
+            return;
+          }
+        } catch (_) {}
+      }
+    } catch (_) {
+    } finally {
+      _rediscovering = false;
     }
   }
 

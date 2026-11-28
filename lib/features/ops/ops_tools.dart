@@ -91,7 +91,6 @@ class _ProcessesScreenState extends State<ProcessesScreen> {
                 Pill('CPU ${p['cpu']}%', color: AppColors.ink),
                 Pill('RAM ${fmtBytes(p['rss'])}', color: AppColors.purple),
                 if ((p['user'] ?? '').toString().isNotEmpty) Pill(p['user'], color: AppColors.info),
-                Pill(p['status'] ?? '', color: AppColors.teal),
               ]),
               const SizedBox(height: 16),
               if (hasKey)

@@ -46,3 +46,40 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# ── Workstation additions ─────────────────────────────
+# Secrets & signing (never commit)
+.env
+.env.*
+*.keystore
+*.jks
+key.properties
+**/android/key.properties
+google-services.json
+GoogleService-Info.plist
+**/local.properties
+
+# PocketOps agent local state (pairing code lives in %APPDATA%, but just in case)
+desktop_agent/config.json
+desktop_agent/**/config.json
+__pycache__/
+*.pyc
+
+# Editors / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Builds — only the files inside release/ are meant to be committed
+/build/
+/android/app/build/
+*.aab
+*.apk
+!release/*.apk
+
+# Local tooling
+.claude/
+.readme_preview.html

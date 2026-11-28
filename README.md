@@ -1,32 +1,79 @@
 <div align="center">
 
-<img src="docs/images/logo.png" width="88" alt="Workstation logo" />
+<img src="docs/images/logo.png" width="96" alt="Workstation app icon" />
 
 # Workstation
 
-**Your tasks, your PC and everything you save — in one calm app.**
-<br/>
-Plan your day · Watch your Windows PC from your phone · Keep a searchable second brain · Ask an AI that can do it all
+### Standby mode, PC monitor & AI assistant — for developers
+
+**Workstation** is a free, open-source Android app that turns your phone into a **standby desk clock**, a **remote monitor and controller for your Windows PC or laptop**, and an **AI-powered second brain** — local-first, no account, your data stays on your phone.
 
 <br/>
 
-<img src="docs/images/banner.png" alt="Workstation app screens" width="100%" />
+<a href="release/Workstation-v1.0.0.apk?raw=true"><img src="docs/images/btn-android.svg" height="56" alt="Download Workstation for Android (APK)" /></a>
+&nbsp;&nbsp;
+<a href="release/PocketOps-Agent.zip?raw=true"><img src="docs/images/btn-pc.svg" height="56" alt="Download the PC helper for Windows" /></a>
+
+<br/><br/>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/features-dark.svg" />
+  <img src="docs/images/features-light.svg" width="780" alt="Features: Standby mode, PC monitor, phone to PC file transfer, remote control, AI assistant, second brain, tasks and focus timer, voice typing" />
+</picture>
+
+<br/><br/>
+
+<img src="docs/images/hero_standby.png" alt="Android standby mode showing a desk clock, music controls and live PC CPU, RAM and GPU stats" width="100%" />
+
+<sub><b>Standby mode</b> — turn your phone sideways: big clock, music controls, live PC stats and today's tasks. Swipe between pages.</sub>
+
+<br/><br/>
+
+<img src="docs/images/banner.png" alt="Workstation screens: Today dashboard, Work tasks, AI Assistant, PC monitor and Vault notes" width="100%" />
+
+<sub><b>Today</b> · <b>Work</b> · <b>Assistant</b> · <b>PC</b> · <b>Vault</b></sub>
 
 </div>
 
 <br/>
 
-## ⬇️ Download
+## Why Workstation?
 
-> ### 📱 Android app
-> **Google Drive link:** &nbsp; `_______________________________________________`
->
-> Download **`Workstation.apk`** and open it on your Android phone.
+- 🕰️ **Standby mode for developers** — an always-on landscape desk clock with music controls (phone or PC), live system stats, today's tasks and a Pomodoro focus timer.
+- 💻 **Connect your phone to your PC or laptop over Wi-Fi** — live CPU, RAM, GPU, disk and network monitoring, a process manager and smart alerts.
+- 📂 **Share files between phone and PC** — browse your computer's drives from Android, preview images and text, save files to your phone, send files to your PC, sync the clipboard.
+- 🛠️ **Remote control for developers** — run PowerShell/cmd commands, start and stop dev servers (`npm run dev`), read live logs, lock, sleep or shut down your PC.
+- 🤖 **AI assistant (Google Gemini)** — plans your day, creates tasks and events by chat, explains PC problems, answers from your own notes.
+- 🧠 **Second brain** — notes, voice memos with transcription, screenshots with text recognition, links, PDFs and code snippets — all searchable.
+- ✅ **Productivity** — tasks with natural-language quick add, projects, schedule, work journal, focus timer and insights.
+- 🔒 **Private** — local-first, works offline, no account, no cloud. Built with Flutter, open source.
 
-> ### 💻 PC helper (only needed for the PC features)
-> **Google Drive link:** &nbsp; `_______________________________________________`
->
-> Download **`PocketOps-Agent.zip`** on your Windows PC. It's a tiny folder (~20 KB).
+<br/>
+
+## Download
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 📱 Android app
+**[⬇ Workstation-v1.0.0.apk](release/Workstation-v1.0.0.apk?raw=true)** &nbsp;<sub>23 MB</sub>
+
+Open it on your phone and tap **Install**.
+
+
+</td>
+<td width="50%" valign="top">
+
+### 💻 PC helper
+**[⬇ PocketOps-Agent.zip](release/PocketOps-Agent.zip?raw=true)** &nbsp;<sub>13 KB · only for PC features</sub>
+
+Unzip on your Windows PC — see **[Connect your PC](#connect-your-pc)**.
+
+
+</td>
+</tr>
+</table>
 
 <br/>
 
@@ -34,13 +81,13 @@ Plan your day · Watch your Windows PC from your phone · Keep a searchable seco
 
 | | Step | How |
 |:-:|---|---|
-| **1** | **Install the app** | Open `Workstation.apk` on your phone. If Android asks, allow *Install unknown apps* for your browser or Files app. |
+| **1** | **Install the app** | Open `Workstation-v1.0.0.apk` on your phone. If Android asks, allow *Install unknown apps* for your browser or Files app. |
 | **2** | **Add your free AI key** *(optional)* | Get a key at **[aistudio.google.com/apikey](https://aistudio.google.com/apikey)** → paste it on the welcome screen or in **Settings → API key**. Everything except AI works without it. |
 | **3** | **Connect your PC** *(optional)* | Follow the 4 steps below ⬇️ |
 
 <br/>
 
-## 💻 Connect your PC
+## Connect your PC
 
 The PC features (live CPU/RAM/GPU, processes, dev servers, terminal, files, music control) need a small helper running on your Windows PC. You only need the **`PocketOps-Agent`** folder — not the whole project.
 
@@ -55,12 +102,12 @@ While installing, tick ✅ **“Add Python to PATH”**.
 
 **Get the PocketOps folder** — pick one:
 
-- **Easiest:** download `PocketOps-Agent.zip` from the Google Drive link above and unzip it anywhere (e.g. your Desktop).
-- **From GitHub (just this folder):** paste the repo's `desktop_agent` folder URL into **[download-directory.github.io](https://download-directory.github.io/)** and it downloads only that folder.
+- **Easiest:** download **[PocketOps-Agent.zip](release/PocketOps-Agent.zip?raw=true)** and unzip it anywhere (e.g. your Desktop).
+- **From GitHub (just this folder):** open **[this link](https://download-directory.github.io/?url=https://github.com/Naveenp7/WorkStation/tree/main/desktop_agent)** — it downloads only the `desktop_agent` folder.
 - **With Git:**
   ```bash
-  git clone --depth 1 --filter=blob:none --sparse <your-repo-url>
-  cd <repo-folder>
+  git clone --depth 1 --filter=blob:none --sparse https://github.com/Naveenp7/WorkStation.git
+  cd WorkStation
   git sparse-checkout set desktop_agent
   ```
 
@@ -73,7 +120,7 @@ It installs what it needs the first time, then shows something like:
 ```
   PC name      : MY-PC
   Address      : 192.168.1.20:47800
-  Pairing code : 4QAW-FHF4
+  Pairing code : ABCD-1234
 ```
 If Windows Firewall asks, click **Allow** for **Private networks**. Keep this window open.
 
@@ -85,7 +132,17 @@ If Windows Firewall asks, click **Allow** for **Private networks**. Keep this wi
 </td></tr>
 </table>
 
-> 💡 Want it to start with Windows? Press `Win + R`, type `shell:startup`, and drop a shortcut to `start_agent.bat` in that folder.
+<table>
+<tr><td width="40"><h3>5</h3></td><td>
+
+**Make it automatic (recommended).** Double-click **`install_autostart.bat`** once.
+From now on PocketOps starts **silently every time you sign in to Windows** — no window, nothing to click — and your phone reconnects by itself, even if your PC gets a new Wi-Fi address.
+To undo it, run **`remove_autostart.bat`**.
+
+</td></tr>
+</table>
+
+> ⚡ **Light on your PC** (measured): about **0.02% CPU and 33 MB RAM** while idle, **~0.1% CPU** while your phone shows the PC dashboard. It only works harder while you have the Processes screen open.
 
 <br/>
 
@@ -106,9 +163,7 @@ If Windows Firewall asks, click **Allow** for **Private networks**. Keep this wi
 
 ### 🕰️ Standby mode
 
-Tap the **alarm-clock icon** on the Today or PC screen. Your phone turns sideways into a desk clock that stays on — with music controls (phone or PC), PC stats, today's tasks, a focus timer and an analog clock. **Swipe left/right** to switch pages, tap the moon for night mode.
-
-<img src="docs/images/standby.png" width="49%"/> <img src="docs/images/standby_pc.png" width="49%"/>
+Tap the **alarm-clock icon** on the Today or PC screen. Your phone turns sideways into a desk clock that stays on — with music controls (phone or PC), PC stats, today's tasks, a focus timer and an analog clock. **Swipe left/right** to switch pages, tap the moon for night mode, tap ✕ to exit.
 
 <br/>
 
@@ -162,8 +217,8 @@ Swipe a task **right** to complete it, **left** to delete it.
 
 | Problem | Fix |
 |---|---|
-| **“Can't reach your PC”** | Make sure `start_agent.bat` is still open and both devices are on the **same Wi-Fi**. Allow Python in Windows Firewall (Private networks). |
-| **Pairing code rejected** | Re-type the code shown in the agent window. Lost it? Run `start_agent.bat --reset-token` for a new one. |
+| **“Can't reach your PC”** | Make sure PocketOps is running (`start_agent.bat`, or `install_autostart.bat` once) and both devices are on the **same Wi-Fi**. Allow Python in Windows Firewall (Private networks). |
+| **Pairing code rejected** | Re-type the code shown in the agent window. Forgot it? Run `start_agent.bat --code`. Want a new one? `start_agent.bat --reset-token`. |
 | **AI says the key is invalid** | Settings → API key → paste it again → **Test connection**. |
 | **Reminders arrive late** | Settings → **On-time reminders** → allow. |
 | **No song name in Standby** | The PC helper shows controls only until the optional `winsdk` package installs — `start_agent.bat` does it for you. |
@@ -183,7 +238,13 @@ flutter run                    # run on a connected phone
 flutter build apk --release    # → build/app/outputs/flutter-apk/app-release.apk
 ```
 
-Project layout: `lib/` (Flutter app), `desktop_agent/` (Python PC helper), `tool/` (icon and brand asset scripts), `release/` (ready-to-share APK + agent zip).
+Project layout: `lib/` (Flutter app), `desktop_agent/` (Python PC helper), `tool/` (icon and brand asset scripts), `release/` (ready-to-share APK + agent zip)
+
+Build the small per-phone APK like the one in `release/`:
+
+```bash
+flutter build apk --release --split-per-abi   # use app-arm64-v8a-release.apk
+```.
 
 The app is local-first (SQLite on device). AI uses Google Gemini (`gemini-3.5-flash-lite`).
 </details>
@@ -191,4 +252,6 @@ The app is local-first (SQLite on device). AI uses Google Gemini (`gemini-3.5-fl
 <div align="center">
 <br/>
 Made with ☕ by <b>Naveen</b>
+<br/><br/>
+<sub>Android standby mode · use your phone as a PC monitor · control your Windows PC or laptop from your phone · phone ↔ laptop file transfer over Wi-Fi · remote terminal & dev server manager · AI productivity app for developers · second brain notes app · Pomodoro focus timer · Flutter</sub>
 </div>

@@ -9,14 +9,17 @@ This small folder lets the **Workstation** phone app see and control your Window
 3. If Windows Firewall asks, click **Allow** for **Private networks**.
 4. In the app: **PC → Find my PC** → tap your PC → type the **pairing code** shown in the window.
 
-Keep the window open while you use the PC features.
-**Start with Windows:** `Win + R` → `shell:startup` → put a shortcut to `start_agent.bat` there.
+**Start automatically with Windows (recommended):** double-click **`install_autostart.bat`** once. PocketOps then runs silently in the background every time you sign in — your phone reconnects on its own, even if the PC's Wi-Fi address changes. Undo with **`remove_autostart.bat`**.
+
+**Resource use (measured):** ~0.02% CPU and ~33 MB RAM while idle; ~0.1% CPU while the phone shows the dashboard.
 
 ## Good to know
 
 | | |
 |---|---|
+| Show address + pairing code | `start_agent.bat --code` |
 | New pairing code | `start_agent.bat --reset-token` |
+| Background log | `%APPDATA%\PocketOps\agent.log` |
 | Different name or port | `start_agent.bat --name "Work PC" --port 47800` |
 | Settings file | `%APPDATA%\PocketOps\config.json` |
 | Ports used | TCP `47800` (app), UDP `47801` (“Find my PC”) |

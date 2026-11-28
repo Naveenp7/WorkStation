@@ -115,6 +115,11 @@ class Sampler(threading.Thread):
         self.history = collections.deque(maxlen=600)  # ~10 minutes at 1s
         self._proc_cache = {}
         self._last_gpu = 0
+        self._last_procs = 0
+        self._plock = threading.Lock()
+        self._total_mem = psutil.virtual_memory().total or 1
+        self.last_client = 0.0         # last authenticated request from the app
+        self.last_procs_request = 0.0  # last time the Processes screen asked
         self._gpu_name = None
         psutil.cpu_percent(None)
         psutil.cpu_percent(None, percpu=True)
@@ -123,9 +128,10 @@ class Sampler(threading.Thread):
         last_net = psutil.net_io_counters()
         last_disk = psutil.disk_io_counters() if hasattr(psutil, "disk_io_counters") else None
         last_t = time.time()
-        tick = 0
         while True:
-            time.sleep(1)
+            # Adaptive: full detail only while the phone is looking.
+            active = time.time() - self.last_client < 20
+            time.sleep(1 if active else 5)
             try:
                 now = time.time()
                 dt = max(now - last_t, 0.001)
@@ -153,40 +159,50 @@ class Sampler(threading.Thread):
                     gpu_util = self.gpus[0]["util"] if self.gpus else None
                     self.history.append({"t": int(now * 1000), "cpu": cpu, "mem": mem,
                                          "up": self.net_up, "down": self.net_down, "gpu": gpu_util})
-                if tick % 2 == 0:
+                if now - self.last_procs_request < 15 and now - self._last_procs > 3:
+                    self._last_procs = now
                     self._sample_procs()
-                if now - self._last_gpu > 3:
+                if active and now - self._last_gpu > 4:
                     self._last_gpu = now
                     self._sample_gpu()
-                tick += 1
             except Exception:
                 traceback.print_exc()
 
     def _sample_procs(self):
+        with self._plock:
+            self._sample_procs_locked()
+
+    def _sample_procs_locked(self):
         cores = psutil.cpu_count() or 1
         out = []
         seen = set()
-        for p in psutil.process_iter(["pid", "name", "username", "memory_info", "memory_percent", "status", "create_time"]):
+        # Only cheap attributes on every pass; the slow owner lookup is cached per process.
+        for p in psutil.process_iter(["pid", "name", "memory_info", "create_time"]):
             try:
                 pid = p.info["pid"]
                 seen.add(pid)
-                proc = self._proc_cache.get(pid)
-                if proc is None or proc.info.get("create_time") != p.info.get("create_time"):
-                    self._proc_cache[pid] = p
-                    proc = p
-                    proc.cpu_percent(None)
+                cached = self._proc_cache.get(pid)
+                if cached is None or cached[0].info.get("create_time") != p.info.get("create_time"):
+                    try:
+                        user = (p.username() or "").split("\\")[-1]
+                    except (psutil.AccessDenied, OSError):
+                        user = ""
+                    cached = (p, user)
+                    self._proc_cache[pid] = cached
+                    p.cpu_percent(None)
                     cpu = 0.0
                 else:
-                    cpu = proc.cpu_percent(None) / cores
+                    cpu = cached[0].cpu_percent(None) / cores
                 mi = p.info.get("memory_info")
+                rss = mi.rss if mi else 0
                 out.append({
                     "pid": pid,
                     "name": p.info.get("name") or "?",
-                    "user": (p.info.get("username") or "").split("\\")[-1],
+                    "user": cached[1],
                     "cpu": round(cpu, 1),
-                    "mem": round(p.info.get("memory_percent") or 0, 2),
-                    "rss": mi.rss if mi else 0,
-                    "status": p.info.get("status") or "",
+                    "mem": round(rss / self._total_mem * 100, 2),
+                    "rss": rss,
+                    "status": "running",
                 })
             except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
                 continue
@@ -320,7 +336,7 @@ def stats():
             "hostname": socket.gethostname(),
             "os": f"{platform.system()} {platform.release()} ({platform.version()})",
             "user": os.environ.get("USERNAME") or os.environ.get("USER") or "",
-            "process_count": len(SAMPLER.procs),
+            "process_count": len(psutil.pids()),
             "time": int(time.time() * 1000),
         }
     return data
@@ -689,6 +705,12 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _authed(self):
+        ok = self._token_ok()
+        if ok:
+            SAMPLER.last_client = time.time()
+        return ok
+
+    def _token_ok(self):
         tok = self.headers.get("X-Token", "").strip().upper().replace("-", "").replace(" ", "")
         return secrets.compare_digest(tok.encode("utf-8"), CFG["token"].encode("utf-8"))
 
@@ -718,7 +740,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/api/ping":
                 return self._send(200, {"app": "pocketops", "name": CFG["name"], "version": VERSION,
-                                        "os": platform.system(), "auth": self._authed()})
+                                        "os": platform.system(), "auth": self._token_ok()})
             if not self._authed():
                 return self._send(401, {"error": "Invalid pairing code"})
 
@@ -738,6 +760,10 @@ class Handler(BaseHTTPRequestHandler):
                     "screenshot": ImageGrab is not None,
                 })
             if path == "/api/processes" and method == "GET":
+                if time.time() - SAMPLER.last_procs_request > 15 and not SAMPLER.procs:
+                    # cold start: one pass now; CPU % fills in on the next refresh
+                    SAMPLER._sample_procs()
+                SAMPLER.last_procs_request = time.time()
                 sort = q.get("sort", "cpu")
                 limit = int(q.get("limit", "150"))
                 with SAMPLER.lock:
@@ -923,7 +949,29 @@ def main():
     ap.add_argument("--port", type=int, default=int(os.environ.get("POCKETOPS_PORT", 47800)))
     ap.add_argument("--name", default=None, help="Display name for this PC")
     ap.add_argument("--reset-token", action="store_true", help="Generate a new pairing code")
+    ap.add_argument("--code", action="store_true", help="Print this PC's address and pairing code, then exit")
+    ap.add_argument("--background", action="store_true", help="Run silently and write output to agent.log in the PocketOps settings folder")
     args = ap.parse_args()
+
+    if args.code:
+        tok = CFG["token"]
+        print(f"  PC name      : {CFG['name']}")
+        for ip in local_ips():
+            print(f"  Address      : {ip['ip']}:{args.port}   ({ip['iface']})")
+        print(f"  Pairing code : {tok[:4]}-{tok[4:]}")
+        return
+
+    if args.background or sys.stdout is None:
+        log_path = os.path.join(CONFIG_DIR, "agent.log")
+        try:
+            if os.path.exists(log_path) and os.path.getsize(log_path) > 1_000_000:
+                os.replace(log_path, log_path + ".old")
+        except OSError:
+            pass
+        log = open(log_path, "a", encoding="utf-8", buffering=1)
+        sys.stdout = sys.stderr = log
+        print()
+        print(f"--- started {time.strftime('%Y-%m-%d %H:%M:%S')} ---")
 
     if args.name:
         CFG["name"] = args.name
@@ -932,9 +980,17 @@ def main():
         CFG["token"] = "".join(secrets.choice(alphabet) for _ in range(8))
     save_config(CFG)
 
+    try:
+        httpd = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
+    except OSError:
+        print("=" * 56)
+        print(f"  PocketOps is already running on port {args.port}.")
+        print("  (Probably in the background via autostart — nothing to do.)")
+        print(f"  Pairing code : {CFG['token'][:4]}-{CFG['token'][4:]}")
+        print("=" * 56)
+        return
     SAMPLER.start()
     threading.Thread(target=discovery_loop, args=(args.port,), daemon=True).start()
-    httpd = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
 
     tok = CFG["token"]
     print("=" * 56)
@@ -947,9 +1003,9 @@ def main():
     print(f"  Screenshots  : {'enabled' if ImageGrab else 'disabled (pip install pillow)'}")
     print(f"  Now playing  : {'enabled' if _MediaManager else 'controls only (pip install winsdk for track info)'}")
     print("-" * 56)
-    print("  Open the app > Ops > Add desktop, then tap 'Scan network'")
-    print("  or type the address above and the pairing code.")
-    print("  Keep this window open. Press Ctrl+C to stop.")
+    print("  In the app: PC tab > Find my PC, then type the pairing code.")
+    print("  Keep this window open (or run install_autostart.bat once")
+    print("  to start PocketOps silently with Windows). Ctrl+C stops it.")
     print("=" * 56)
     try:
         httpd.serve_forever()

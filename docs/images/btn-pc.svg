@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="276" height="64" viewBox="0 0 276 64" role="img" aria-label="Get the PC helper for Windows">
+  <defs>
+    <linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A45"/><stop offset="1" stop-color="#F04A12"/></linearGradient>
+  </defs>
+  <rect x="0.5" y="0.5" width="275" height="63" rx="32" fill="url(#o)" stroke="#E0450F"/>
+  <g transform="translate(28 20)" fill="#FFFFFF">
+    <path d="M0 3.2 10 1.8v9.6H0z"/><path d="M11.4 1.6 24 0v11.4H11.4z"/>
+    <path d="M0 12.8h10v9.6L0 21z"/><path d="M11.4 12.8H24V24l-12.6-1.8z"/>
+  </g>
+  <text x="68" y="29" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="17" font-weight="700" fill="#FFFFFF">Get the PC helper</text>
+  <text x="68" y="47" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" fill="#FFE2D6">Windows · Python · 13 KB</text>
+</svg>
