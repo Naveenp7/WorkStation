@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/gemini.dart';
+import '../../core/icons.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
@@ -76,12 +77,12 @@ class _BrainItemScreenState extends State<BrainItemScreen> {
         actions: [
           IconButton(
             tooltip: item.pinned ? 'Unpin' : 'Pin',
-            icon: Icon(item.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined),
+            icon: Icon(item.pinned ? Ic.pinFill : Ic.pin, size: 21),
             onPressed: () => brain.togglePin(item),
           ),
           IconButton(
             tooltip: 'Share',
-            icon: const Icon(Icons.ios_share_rounded),
+            icon: const Icon(Ic.share, size: 21),
             onPressed: () {
               if (fileExists) {
                 SharePlus.instance.share(ShareParams(files: [XFile(path)], text: item.displayTitle));
@@ -120,15 +121,15 @@ class _BrainItemScreenState extends State<BrainItemScreen> {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 40),
         children: [
           Row(children: [
-            Pill(t.label, color: t.color, icon: t.icon),
+            Pill(brainTypeSingular(item.type), color: t.color, icon: t.icon),
             const SizedBox(width: 8),
-            if (item.collection.isNotEmpty) Pill(item.collection, color: AppColors.info),
+            if (item.collection.isNotEmpty) Pill(item.collection),
             if (project != null) ...[const SizedBox(width: 8), Pill(project.name, color: Color(project.color))],
             const Spacer(),
-            Text(fmtDate(item.createdAt), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+            Text(fmtDate(item.createdAt), style: TextStyle(color: AppColors.muted, fontSize: 12)),
           ]),
           const SizedBox(height: 12),
-          Text(item.displayTitle, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.4, height: 1.2)),
+          Text(item.displayTitle, style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 14),
 
           // ─── Type-specific body ───
@@ -148,26 +149,26 @@ class _BrainItemScreenState extends State<BrainItemScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(path.split(Platform.pathSeparator).last, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
                     Text(fileExists ? '${fmtBytes(File(path).lengthSync())} · tap to open with…' : 'File missing',
-                        style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                        style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
                   ]),
                 ),
-                const Icon(Icons.open_in_new_rounded, color: AppColors.muted),
+                Icon(Ic.open, color: AppColors.muted),
               ]),
             ),
           if (item.type == 'link' && item.url.isNotEmpty)
             AppCard(
               onTap: () => launchUrl(Uri.parse(item.url.startsWith('http') ? item.url : 'https://${item.url}'), mode: LaunchMode.externalApplication),
               child: Row(children: [
-                const IconBadge(Icons.public_rounded, color: AppColors.info),
+                const IconBadge(Ic.globe, color: AppColors.info),
                 const SizedBox(width: 12),
                 Expanded(child: Text(item.url, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.info))),
-                const Icon(Icons.open_in_new_rounded, color: AppColors.muted),
+                Icon(Ic.open, color: AppColors.muted),
               ]),
             ),
           if (item.type == 'code' && item.content.isNotEmpty)
             Container(
               padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(16)),
+              decoration: BoxDecoration(color: AppColors.codeBg, borderRadius: BorderRadius.circular(16)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
                   Text(item.language.isEmpty ? 'code' : item.language, style: const TextStyle(color: Colors.white54, fontSize: 12)),
@@ -178,7 +179,7 @@ class _BrainItemScreenState extends State<BrainItemScreen> {
                       toast(context, 'Code copied');
                     },
                     child: const Row(children: [
-                      Icon(Icons.copy_rounded, size: 14, color: Colors.white70),
+                      Icon(Ic.copy, size: 14, color: Colors.white70),
                       SizedBox(width: 4),
                       Text('Copy', style: TextStyle(color: Colors.white70, fontSize: 12)),
                     ]),
@@ -188,7 +189,7 @@ class _BrainItemScreenState extends State<BrainItemScreen> {
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: SelectableText(item.content,
-                      style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5, color: Color(0xFFE2E8F0), height: 1.45)),
+                      style: mono(size: 12.5, color: Color(0xFFE2E8F0), height: 1.5)),
                 ),
               ]),
             )
@@ -209,16 +210,16 @@ class _BrainItemScreenState extends State<BrainItemScreen> {
               ]),
             )
           else if (item.aiSummary.isNotEmpty)
-            AiResultCard(title: 'AI summary', text: item.aiSummary)
+            AiResultCard(title: 'Summary', text: item.aiSummary)
           else if (hasKey)
             AiButton(
-              label: item.aiStatus == 'error' ? 'Retry AI processing' : (item.type == 'voice' ? 'Transcribe & summarize' : 'Summarize & tag with AI'),
+              label: item.aiStatus == 'error' ? 'Try again' : (item.type == 'voice' ? 'Transcribe and summarize' : 'Summarize and tag'), icon: Ic.summary,
               onPressed: () => _process(item),
             ),
           if (item.aiStatus == 'error' && item.aiSummary.isEmpty)
             const Padding(
               padding: EdgeInsets.only(top: 6),
-              child: Text('Last AI attempt failed — check your connection or API key.', style: TextStyle(color: AppColors.danger, fontSize: 12.5)),
+              child: Text('Couldn’t process this — check your connection or API key.', style: TextStyle(color: AppColors.danger, fontSize: 12.5)),
             ),
           if (item.extracted.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -226,14 +227,14 @@ class _BrainItemScreenState extends State<BrainItemScreen> {
               padding: EdgeInsets.zero,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 ListTile(
-                  leading: Icon(item.type == 'voice' ? Icons.record_voice_over_rounded : Icons.text_snippet_outlined),
+                  leading: Icon(item.type == 'voice' ? Ic.waveform : Ic.extract),
                   title: Text(switch (item.type) {
                     'voice' => 'Transcript',
                     'image' => 'Text in image',
                     'link' => 'Page text',
                     _ => 'Extracted content',
                   }),
-                  trailing: Icon(_showExtracted ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+                  trailing: Icon(_showExtracted ? Ic.chevronDown : Ic.chevronDown),
                   onTap: () => setState(() => _showExtracted = !_showExtracted),
                 ),
                 if (_showExtracted || item.type == 'voice')
@@ -259,7 +260,7 @@ class _BrainItemScreenState extends State<BrainItemScreen> {
                   },
                 ),
               ActionChip(
-                avatar: const Icon(Icons.add_rounded, size: 16),
+                avatar: const Icon(Ic.add, size: 16),
                 label: const Text('Tag'),
                 onPressed: () async {
                   final v = await promptText(context, 'Add tags', hint: 'comma separated');
@@ -272,12 +273,12 @@ class _BrainItemScreenState extends State<BrainItemScreen> {
             ]),
           ],
           if (hasKey && item.aiStatus != 'processing') ...[
-            const SectionHeader('Do more with AI'),
+            const SectionHeader('More'),
             Wrap(spacing: 8, runSpacing: 8, children: [
               AiButton(
                 compact: true,
                 label: 'Ask about this',
-                icon: Icons.forum_rounded,
+                icon: Ic.ask,
                 onPressed: _busy
                     ? null
                     : () async {
@@ -290,22 +291,22 @@ class _BrainItemScreenState extends State<BrainItemScreen> {
               AiButton(
                 compact: true,
                 label: 'Find connections',
-                icon: Icons.hub_rounded,
+                icon: Ic.connections,
                 onPressed: _busy ? null : () => _ai('Connections', () => brain.aiRelated(item)),
               ),
               AiButton(
                 compact: true,
                 label: 'Extract tasks',
-                icon: Icons.add_task_rounded,
+                icon: Ic.task,
                 onPressed: _busy
                     ? null
                     : () => _ai('Tasks created', () async {
                           final ts = await context.read<WorkStore>().aiExtractTasks(_bestText(item), projectId: item.projectId);
-                          return ts.isEmpty ? 'No actionable tasks found.' : ts.map((t) => '- ✅ ${t.title}').join('\n');
+                          return ts.isEmpty ? 'No actionable tasks found.' : ts.map((t) => '- ${t.title}').join('\n');
                         }),
               ),
               if (item.aiSummary.isNotEmpty)
-                AiButton(compact: true, label: 'Re-process', icon: Icons.refresh_rounded, onPressed: _busy ? null : () => _process(item)),
+                AiButton(compact: true, label: 'Redo summary', icon: Ic.refresh, onPressed: _busy ? null : () => _process(item)),
             ]),
             if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
           ],
@@ -314,7 +315,7 @@ class _BrainItemScreenState extends State<BrainItemScreen> {
             AiResultCard(title: _extraTitle, text: _extra!, onClose: () => setState(() => _extra = null)),
           ],
           const SizedBox(height: 16),
-          Text('Updated ${fmtFull(item.updatedAt)}', style: const TextStyle(color: AppColors.muted, fontSize: 12), textAlign: TextAlign.center),
+          Text('Updated ${fmtFull(item.updatedAt)}', style: TextStyle(color: AppColors.muted, fontSize: 12), textAlign: TextAlign.center),
         ],
       ),
     );
@@ -409,19 +410,19 @@ class _AudioPlayerCardState extends State<_AudioPlayerCard> {
     return AppCard(
       child: Row(children: [
         IconButton.filled(
-          style: IconButton.styleFrom(backgroundColor: AppColors.pink),
+          style: IconButton.styleFrom(backgroundColor: AppColors.ink, foregroundColor: AppColors.onInk),
           onPressed: () => _playing ? _player.pause() : _player.play(DeviceFileSource(widget.path), position: _pos),
-          icon: Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+          icon: Icon(_playing ? Ic.pause : Ic.play),
         ),
         Expanded(
           child: Slider(
             value: max <= 0 ? 0 : _pos.inMilliseconds.clamp(0, max.toInt()).toDouble(),
             max: max <= 0 ? 1 : max,
-            activeColor: AppColors.pink,
+            
             onChanged: max <= 0 ? null : (v) => _player.seek(Duration(milliseconds: v.toInt())),
           ),
         ),
-        Text('${_f(_pos)} / ${_f(_dur)}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+        Text('${_f(_pos)} / ${_f(_dur)}', style: TextStyle(fontSize: 12, color: AppColors.muted)),
       ]),
     );
   }

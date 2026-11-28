@@ -17,7 +17,7 @@ dependencies:
   flutter_markdown_plus: ^1.0.12
   flutter_secure_storage: ^11.2.0
   flutter_timezone: ^5.1.1
-  google_fonts: ^9.0.0
+  google_fonts: 8.1.0
   http: ^1.6.0
   image_picker: ^1.2.4
   intl: ^0.20.3

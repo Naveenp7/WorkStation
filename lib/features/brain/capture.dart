@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'package:record/record.dart';
 
 import '../../core/db.dart';
+import '../../core/icons.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
@@ -43,18 +44,18 @@ class _CaptureSheet extends StatelessWidget {
     final actions = <(BrainType, VoidCallback)>[
       (brainType('note'), () => go(const BrainEditorScreen(type: 'note'))),
       (brainType('voice'), () => go(const VoiceRecorderScreen())),
-      (const BrainType('camera', 'Camera', Icons.photo_camera_rounded, AppColors.teal), () => run((c) => captureImage(c, ImageSource.camera))),
-      (const BrainType('gallery', 'Screenshot', Icons.photo_library_rounded, AppColors.teal), () => run((c) => captureImage(c, ImageSource.gallery))),
+      (const BrainType('camera', 'Camera', Ic.camera, AppColors.teal), () => run((c) => captureImage(c, ImageSource.camera))),
+      (const BrainType('gallery', 'Gallery', Ic.image, AppColors.teal), () => run((c) => captureImage(c, ImageSource.gallery))),
       (brainType('link'), () => go(const BrainEditorScreen(type: 'link'))),
       (brainType('pdf'), () => run((c) => captureFile(c, pdf: true))),
       (brainType('file'), () => run((c) => captureFile(c, pdf: false))),
       (brainType('code'), () => go(const BrainEditorScreen(type: 'code'))),
       (brainType('research'), () => go(const BrainEditorScreen(type: 'research'))),
-      (const BrainType('paste', 'Paste', Icons.content_paste_rounded, AppColors.warning), () => run(capturePaste)),
+      (const BrainType('paste', 'Paste', Ic.paste, AppColors.amber), () => run(capturePaste)),
     ];
 
     return SheetScaffold(
-      title: 'Capture to BrainVault',
+      title: 'Save to vault',
       child: GridView.count(
         crossAxisCount: 4,
         shrinkWrap: true,
@@ -67,9 +68,10 @@ class _CaptureSheet extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               onTap: a.$2,
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                IconBadge(a.$1.icon, color: a.$1.color, size: 52),
-                const SizedBox(height: 6),
-                Text(a.$1.label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                IconBadge(a.$1.icon, color: a.$1.color, size: 50),
+                const SizedBox(height: 8),
+                Text(a.$1.key == 'note' ? 'Note' : a.$1.key == 'link' ? 'Link' : a.$1.key == 'pdf' ? 'PDF' : a.$1.key == 'file' ? 'File' : a.$1.label,
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: AppColors.text)),
               ]),
             ),
         ],
@@ -220,23 +222,22 @@ class _BrainEditorScreenState extends State<BrainEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final t = brainType(_type);
     final brain = context.read<BrainStore>();
     final projects = context.read<WorkStore>().projects;
     final isCode = _type == 'code';
     return Scaffold(
       appBar: AppBar(
-        title: Text('${widget.item == null ? 'New' : 'Edit'} ${t.label.toLowerCase()}'),
+        title: Text('${widget.item == null ? 'New' : 'Edit'} ${brainTypeSingular(_type).toLowerCase()}'),
         actions: [
           if (!isCode && _type != 'link')
             IconButton(
               tooltip: _preview ? 'Edit' : 'Preview',
-              icon: Icon(_preview ? Icons.edit_outlined : Icons.visibility_outlined),
+              icon: Icon(_preview ? Ic.edit : Ic.eye, size: 21),
               onPressed: () => setState(() => _preview = !_preview),
             ),
           Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: FilledButton(onPressed: _saving ? null : _save, child: const Text('Save')),
+            padding: const EdgeInsets.only(right: 12, left: 4),
+            child: FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: _saving ? null : _save, child: const Text('Save')),
           ),
         ],
       ),
@@ -248,9 +249,9 @@ class _BrainEditorScreenState extends State<BrainEditorScreen> {
               padding: const EdgeInsets.only(bottom: 12),
               child: SegmentedButton<String>(
                 segments: const [
-                  ButtonSegment(value: 'note', label: Text('Note'), icon: Icon(Icons.sticky_note_2_outlined, size: 16)),
-                  ButtonSegment(value: 'code', label: Text('Code'), icon: Icon(Icons.code_rounded, size: 16)),
-                  ButtonSegment(value: 'research', label: Text('Research'), icon: Icon(Icons.science_outlined, size: 16)),
+                  ButtonSegment(value: 'note', label: Text('Note'), icon: Icon(Ic.note, size: 16)),
+                  ButtonSegment(value: 'code', label: Text('Code'), icon: Icon(Ic.code, size: 16)),
+                  ButtonSegment(value: 'research', label: Text('Research'), icon: Icon(Ic.research, size: 16)),
                 ],
                 selected: {_type},
                 onSelectionChanged: (s) => setState(() => _type = s.first),
@@ -261,7 +262,7 @@ class _BrainEditorScreenState extends State<BrainEditorScreen> {
               controller: _url,
               autofocus: widget.item == null && _url.text.isEmpty,
               keyboardType: TextInputType.url,
-              decoration: const InputDecoration(labelText: 'URL', hintText: 'https://…', prefixIcon: Icon(Icons.link_rounded)),
+              decoration: const InputDecoration(labelText: 'URL', hintText: 'https://…', prefixIcon: Icon(Ic.link)),
             ),
             const SizedBox(height: 12),
           ],
@@ -270,7 +271,7 @@ class _BrainEditorScreenState extends State<BrainEditorScreen> {
             autofocus: widget.item == null && _type != 'link',
             textCapitalization: TextCapitalization.sentences,
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-            decoration: InputDecoration(hintText: _type == 'link' ? 'Title (auto-filled from page)' : 'Title (AI can suggest one)'),
+            decoration: InputDecoration(hintText: _type == 'link' ? 'Title (auto-filled from page)' : 'Title · optional'),
           ),
           const SizedBox(height: 12),
           if (isCode) ...[
@@ -281,7 +282,7 @@ class _BrainEditorScreenState extends State<BrainEditorScreen> {
             AppCard(child: MarkdownView(_content.text.isEmpty ? '_Nothing yet_' : _content.text))
           else
             Container(
-              decoration: isCode ? BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(14)) : null,
+              decoration: isCode ? BoxDecoration(color: AppColors.codeBg, borderRadius: BorderRadius.circular(14)) : null,
               child: TextField(
                 controller: _content,
                 maxLines: null,
@@ -289,7 +290,7 @@ class _BrainEditorScreenState extends State<BrainEditorScreen> {
                 autocorrect: !isCode,
                 enableSuggestions: !isCode,
                 textCapitalization: isCode ? TextCapitalization.none : TextCapitalization.sentences,
-                style: isCode ? const TextStyle(fontFamily: 'monospace', fontSize: 13, color: Color(0xFFE2E8F0), height: 1.4) : const TextStyle(height: 1.5),
+                style: isCode ? mono(size: 13, color: Color(0xFFE2E8F0), height: 1.5) : TextStyle(height: 1.5),
                 decoration: InputDecoration(
                   hintText: switch (_type) {
                     'code' => 'Paste code…',
@@ -298,12 +299,12 @@ class _BrainEditorScreenState extends State<BrainEditorScreen> {
                     _ => 'Write anything… (markdown supported)',
                   },
                   hintStyle: isCode ? const TextStyle(color: Colors.white38) : null,
-                  fillColor: isCode ? const Color(0xFF0F172A) : null,
+                  fillColor: isCode ? AppColors.codeBg : null,
                 ),
               ),
             ),
           const SectionHeader('Organize'),
-          TextField(controller: _tags, decoration: const InputDecoration(labelText: 'Tags', hintText: 'flutter, auth, idea', prefixIcon: Icon(Icons.tag_rounded))),
+          TextField(controller: _tags, decoration: const InputDecoration(labelText: 'Tags', hintText: 'flutter, auth, idea', prefixIcon: Icon(Ic.tag))),
           const SizedBox(height: 12),
           Autocomplete<String>(
             initialValue: TextEditingValue(text: _collection.text),
@@ -314,7 +315,7 @@ class _BrainEditorScreenState extends State<BrainEditorScreen> {
               return TextField(
                 controller: c,
                 focusNode: f,
-                decoration: const InputDecoration(labelText: 'Collection', hintText: 'Work, Learning, Dev…', prefixIcon: Icon(Icons.folder_outlined)),
+                decoration: const InputDecoration(labelText: 'Collection', hintText: 'Work, Learning, Dev…', prefixIcon: Icon(Ic.folder)),
               );
             },
           ),
@@ -322,7 +323,7 @@ class _BrainEditorScreenState extends State<BrainEditorScreen> {
             const SizedBox(height: 12),
             DropdownButtonFormField<String?>(
               initialValue: projects.any((p) => p.id == _project) ? _project : null,
-              decoration: const InputDecoration(labelText: 'Link to project', prefixIcon: Icon(Icons.work_outline_rounded)),
+              decoration: const InputDecoration(labelText: 'Link to project', prefixIcon: Icon(Ic.folder)),
               items: [
                 const DropdownMenuItem(value: null, child: Text('None')),
                 for (final p in projects) DropdownMenuItem(value: p.id, child: Text(p.name)),
@@ -457,12 +458,12 @@ class _VoiceRecorderScreenState extends State<VoiceRecorderScreen> {
               TextField(
                 controller: _title,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(hintText: 'Title (optional — AI will suggest one)'),
+                decoration: const InputDecoration(hintText: 'Title · optional'),
               ),
               const Spacer(),
               Text(_fmt(_elapsed), style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w800, letterSpacing: -2)),
               const SizedBox(height: 6),
-              Text(_recording ? (_paused ? 'Paused' : 'Recording…') : 'Starting…', style: const TextStyle(color: AppColors.muted)),
+              Text(_recording ? (_paused ? 'Paused' : 'Recording…') : 'Starting…', style: TextStyle(color: AppColors.muted)),
               const SizedBox(height: 30),
               SizedBox(
                 height: 80,
@@ -476,31 +477,31 @@ class _VoiceRecorderScreenState extends State<VoiceRecorderScreen> {
                         width: 3,
                         height: 6 + 74 * l,
                         margin: const EdgeInsets.symmetric(horizontal: 1.2),
-                        decoration: BoxDecoration(color: AppColors.pink.withValues(alpha: 0.4 + l * 0.6), borderRadius: BorderRadius.circular(3)),
+                        decoration: BoxDecoration(color: AppColors.ink.withValues(alpha: 0.25 + l * 0.75), borderRadius: BorderRadius.circular(3)),
                       ),
                   ],
                 ),
               ),
               const Spacer(),
               Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                IconButton.filledTonal(iconSize: 28, onPressed: _recording ? _discard : null, icon: const Icon(Icons.delete_outline_rounded)),
+                IconButton.filledTonal(iconSize: 28, onPressed: _recording ? _discard : null, icon: const Icon(Ic.trash)),
                 SizedBox(
                   width: 84,
                   height: 84,
                   child: FilledButton(
-                    style: FilledButton.styleFrom(shape: const CircleBorder(), backgroundColor: AppColors.pink, padding: EdgeInsets.zero),
+                    style: FilledButton.styleFrom(shape: const CircleBorder(), backgroundColor: AppColors.danger, padding: EdgeInsets.zero),
                     onPressed: _recording ? _stopAndSave : null,
-                    child: const Icon(Icons.stop_rounded, size: 40),
+                    child: const Icon(Ic.stop, size: 40),
                   ),
                 ),
                 IconButton.filledTonal(
                   iconSize: 28,
                   onPressed: _recording ? _togglePause : null,
-                  icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
+                  icon: Icon(_paused ? Ic.play : Ic.pause),
                 ),
               ]),
               const SizedBox(height: 16),
-              const Text('Stop to save. AI will transcribe and summarize it.', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+              Text('Tap stop to save. It will be transcribed and summarized.', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
             ]),
           ),
         ),

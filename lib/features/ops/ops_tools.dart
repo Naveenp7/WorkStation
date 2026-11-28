@@ -314,7 +314,7 @@ class _ServersScreenState extends State<ServersScreen> {
             if (_error != null) Text(_error!, style: const TextStyle(color: AppColors.danger)),
             const SectionHeader('Managed servers'),
             if (_servers.isEmpty)
-              const AppCard(
+              AppCard(
                 child: Text(
                   'Add your dev servers (e.g. "npm run dev" in C:\\code\\my-app) to start, stop, restart and read logs from your phone.',
                   style: TextStyle(color: AppColors.muted, height: 1.4),
@@ -1054,7 +1054,7 @@ class _ScreenshotScreenState extends State<ScreenshotScreen> {
           mimeType: 'image/png',
           tags: ['screenshot', 'desktop'],
         ));
-    if (mounted) toast(context, 'Saved to BrainVault');
+    if (mounted) toast(context, 'Saved to vault');
   }
 
   @override
@@ -1063,7 +1063,7 @@ class _ScreenshotScreenState extends State<ScreenshotScreen> {
       appBar: AppBar(
         title: const Text('Desktop screen'),
         actions: [
-          if (_png != null) IconButton(tooltip: 'Save to BrainVault', onPressed: _saveToBrain, icon: const Icon(Ic.vault)),
+          if (_png != null) IconButton(tooltip: 'Save to vault', onPressed: _saveToBrain, icon: const Icon(Ic.vault)),
           IconButton(onPressed: _loading ? null : _grab, icon: const Icon(Ic.refresh)),
         ],
       ),

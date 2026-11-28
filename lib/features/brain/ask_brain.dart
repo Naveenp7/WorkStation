@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/gemini.dart';
+import '../../core/icons.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -76,18 +77,18 @@ class _AskBrainScreenState extends State<AskBrainScreen> {
   Widget build(BuildContext context) {
     final brain = context.watch<BrainStore>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Ask BrainVault')),
+      appBar: AppBar(title: const Text('Ask your vault')),
       body: Column(children: [
         Expanded(
           child: _items.isEmpty
               ? ListView(padding: const EdgeInsets.all(20), children: [
                   const SizedBox(height: 20),
-                  const Center(child: IconBadge(Icons.psychology_rounded, color: AppColors.brain, size: 64)),
+                  Center(child: IconBadge(Ic.vault, size: 56)),
                   const SizedBox(height: 14),
                   Text('Ask anything about your ${brain.items.length} saved items',
                       textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 6),
-                  const Text('Answers come only from your notes, transcripts, screenshots, links, PDFs and code — with sources.',
+                  Text('Answers come only from your notes, transcripts, screenshots, links, PDFs and code — with sources.',
                       textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
                   const SizedBox(height: 20),
                   for (final s in const [
@@ -102,7 +103,7 @@ class _AskBrainScreenState extends State<AskBrainScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         onTap: () => _ask(s),
                         child: Row(children: [
-                          const Icon(Icons.lightbulb_outline_rounded, size: 18, color: AppColors.violet),
+                          Icon(Ic.ask, size: 18, color: AppColors.muted),
                           const SizedBox(width: 10),
                           Expanded(child: Text(s)),
                         ]),
@@ -121,17 +122,17 @@ class _AskBrainScreenState extends State<AskBrainScreen> {
                         child: Container(
                           margin: const EdgeInsets.only(bottom: 10, left: 50),
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(18)),
-                          child: Text(qa.q, style: const TextStyle(color: Colors.white)),
+                          decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(20)),
+                          child: Text(qa.q, style: TextStyle(color: AppColors.onInk, fontSize: 15)),
                         ),
                       ),
                       if (qa.a == null)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.only(bottom: 16),
                           child: Row(children: [
                             SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
                             SizedBox(width: 10),
-                            Text('Searching your brain…', style: TextStyle(color: AppColors.muted)),
+                            Text('Searching your vault…', style: TextStyle(color: AppColors.muted)),
                           ]),
                         )
                       else ...[
@@ -169,11 +170,11 @@ class _AskBrainScreenState extends State<AskBrainScreen> {
                   maxLines: 4,
                   textCapitalization: TextCapitalization.sentences,
                   onSubmitted: (_) => _ask(),
-                  decoration: const InputDecoration(hintText: 'Ask your second brain…'),
+                  decoration: const InputDecoration(hintText: 'Ask about anything you’ve saved'),
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton.filled(onPressed: _busy ? null : _ask, icon: const Icon(Icons.arrow_upward_rounded)),
+              IconButton.filled(onPressed: _busy ? null : _ask, icon: const Icon(Ic.send, size: 18)),
             ]),
           ),
         ),

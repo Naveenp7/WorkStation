@@ -287,7 +287,7 @@ class BrainStore extends ChangeNotifier {
     ];
     final r = await ai.generate(
       contents: contents,
-      system: 'You are BrainVault, the user\'s second brain. Answer ONLY from the provided knowledge base excerpts. '
+      system: 'You answer questions about the user\'s Vault (their saved notes and files). Answer ONLY from the provided knowledge base excerpts. '
           'Cite sources inline like [1], [2]. If the answer is not in the excerpts, say so clearly and suggest what to save. '
           'Be concise and use markdown.',
       temperature: 0.3,

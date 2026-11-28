@@ -130,7 +130,7 @@ class ChatStore extends ChangeNotifier {
         history.add({'role': 'user', 'parts': responses});
         if (step == 7) reply = r.text.isNotEmpty ? r.text : 'Done.';
       }
-      if (reply.trim().isEmpty) reply = actions.isNotEmpty ? 'Done ✅' : 'I could not produce an answer. Please rephrase.';
+      if (reply.trim().isEmpty) reply = actions.isNotEmpty ? 'Done.' : 'I could not produce an answer. Please rephrase.';
       c.messages.add(ChatMessage(role: 'model', text: reply, actions: actions));
     } catch (e) {
       c.messages.add(ChatMessage(role: 'model', text: e.toString(), actions: actions, error: true));
@@ -146,8 +146,8 @@ class ChatStore extends ChangeNotifier {
         'list_tasks' => 'Checking your tasks…',
         'create_task' => 'Creating task…',
         'update_task' || 'complete_task' => 'Updating task…',
-        'search_brain' => 'Searching your BrainVault…',
-        'save_to_brain' => 'Saving to BrainVault…',
+        'search_brain' => 'Searching your vault…',
+        'save_to_brain' => 'Saving to your vault…',
         'get_desktop_status' => 'Checking your desktop…',
         'run_desktop_command' => 'Running on desktop…',
         'list_dev_servers' || 'control_dev_server' => 'Working with dev servers…',
@@ -160,12 +160,12 @@ class ChatStore extends ChangeNotifier {
     final name = settings.userName.isNotEmpty ? settings.userName : 'the user';
     return '''
 You are "Workstation", the personal AI assistant of $name, a software developer. You run inside a local-first mobile app
-with three modules: WORK (tasks, projects, schedule, journal, ideas, focus), BRAINVAULT (personal knowledge base)
-and POCKETOPS (live monitoring/control of their Windows desktop).
+with three modules: WORK (tasks, projects, schedule, journal, ideas, focus), VAULT (personal knowledge base, the user calls it "Vault")
+and PC (live monitoring and control of their Windows PC).
 
 Current local time: ${DateFormat('EEEE d MMMM y, HH:mm').format(now)} (timezone offset ${now.timeZoneOffset.inHours}h).
 Desktop: ${ops.active == null ? 'none paired' : '${ops.active!.name} is ${ops.online ? 'ONLINE' : 'offline'}'}.
-BrainVault items: ${brain.items.length}.
+Vault items: ${brain.items.length}.
 
 Rules:
 - Use the tools to read or change data. Never claim you created/changed something unless a tool succeeded.
@@ -325,7 +325,7 @@ ${work.workContext(maxTasks: 40)}
     },
     {
       'name': 'search_brain',
-      'description': 'Search the BrainVault knowledge base (notes, voice transcripts, screenshots, links, PDFs, code).',
+      'description': 'Search the Vault knowledge base (notes, voice transcripts, screenshots, links, PDFs, code).',
       'parameters': {
         'type': 'object',
         'properties': {
@@ -336,7 +336,7 @@ ${work.workContext(maxTasks: 40)}
     },
     {
       'name': 'save_to_brain',
-      'description': 'Save a note, code snippet or research to BrainVault.',
+      'description': 'Save a note, code snippet or research to the Vault.',
       'parameters': {
         'type': 'object',
         'properties': {
@@ -587,7 +587,7 @@ ${work.workContext(maxTasks: 40)}
           tags: List<String>.from(a['tags'] ?? []).map((e) => e.toLowerCase()).toList(),
         );
         await brain.add(item);
-        log.add('Saved "${item.title}" to BrainVault');
+        log.add('Saved "${item.title}" to Vault');
         return {'ok': true};
 
       case 'get_desktop_status':
