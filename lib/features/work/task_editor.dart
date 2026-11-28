@@ -348,10 +348,7 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 buildDefaultDragHandles: false,
-                onReorder: (a, b) => setState(() {
-                  if (b > a) b--;
-                  _subs.insert(b, _subs.removeAt(a));
-                }),
+                onReorderItem: (a, b) => setState(() => _subs.insert(b, _subs.removeAt(a))),
                 children: [
                   for (var i = 0; i < _subs.length; i++)
                     ListTile(

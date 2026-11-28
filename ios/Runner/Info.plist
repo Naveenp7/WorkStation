@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>workstation</string>
+	<string>Workstation</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -66,5 +66,18 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Record voice notes for your BrainVault.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Capture photos and whiteboards for your BrainVault.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Save screenshots and images to your BrainVault.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Connect to the PocketOps agent on your computer over Wi-Fi.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 </dict>
 </plist>
