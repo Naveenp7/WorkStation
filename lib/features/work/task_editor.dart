@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/gemini.dart';
+import '../../core/icons.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
@@ -26,7 +28,7 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
   late String _status;
   DateTime? _due;
   bool _hasTime = false;
-  int? _remind; // minutes before due; -1 = none
+  int? _remind;
   late String _recurrence;
   String? _projectId;
   int? _estimate;
@@ -35,6 +37,8 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
   bool _aiBusy = false;
 
   bool get _isNew => widget.task == null;
+
+  static const _recurrenceLabels = {'none': 'Never', 'daily': 'Every day', 'weekdays': 'Weekdays', 'weekly': 'Every week', 'monthly': 'Every month'};
 
   @override
   void initState() {
@@ -93,21 +97,15 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
       t.status = _status;
       await work.saveTask(t);
     }
+    HapticFeedback.lightImpact();
     if (mounted) Navigator.pop(context);
   }
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
-    final d = await showDatePicker(
-      context: context,
-      initialDate: _due ?? now,
-      firstDate: DateTime(now.year - 2),
-      lastDate: DateTime(now.year + 5),
-    );
+    final d = await showDatePicker(context: context, initialDate: _due ?? now, firstDate: DateTime(now.year - 2), lastDate: DateTime(now.year + 5));
     if (d == null) return;
-    setState(() {
-      _due = DateTime(d.year, d.month, d.day, _due?.hour ?? 0, _due?.minute ?? 0);
-    });
+    setState(() => _due = DateTime(d.year, d.month, d.day, _due?.hour ?? 0, _due?.minute ?? 0));
   }
 
   Future<void> _pickTime() async {
@@ -125,16 +123,16 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
   }
 
   Future<void> _aiBreakdown() async {
-    if (_title.text.trim().isEmpty) return;
+    if (_title.text.trim().isEmpty) {
+      toast(context, 'Add a title first', error: true);
+      return;
+    }
     setState(() => _aiBusy = true);
     try {
       final work = context.read<WorkStore>();
       final t = _build();
       t.status = _status;
-      if (_isNew) {
-        // breakdown needs a stored task
-        await work.saveTask(t);
-      }
+      if (_isNew) await work.saveTask(t);
       await work.aiBreakdown(t);
       setState(() {
         _subs = t.subtasks;
@@ -152,10 +150,19 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
     }
   }
 
+  String _remindLabel() {
+    if (_remind == null) return 'None';
+    if (_remind == 0) return _hasTime ? 'At time' : 'Morning, 9:00';
+    if (_remind == 1440) return '1 day before';
+    if (_remind == 60) return '1 hour before';
+    return '$_remind min before';
+  }
+
   @override
   Widget build(BuildContext context) {
     final work = context.watch<WorkStore>();
     final hasKey = context.read<GeminiService>().ready;
+    final project = work.projectById(_projectId);
     return Scaffold(
       appBar: AppBar(
         title: Text(_isNew ? 'New task' : 'Task'),
@@ -163,17 +170,17 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
           if (!_isNew)
             IconButton(
               tooltip: 'Delete',
-              icon: const Icon(Icons.delete_outline_rounded),
+              icon: const Icon(Ic.trash, size: 21),
               onPressed: () async {
-                if (await confirmDialog(context, 'Delete task?', 'This cannot be undone.')) {
+                if (await confirmDialog(context, 'Delete task?', 'This can’t be undone.')) {
                   await work.deleteTask(widget.task!);
                   if (context.mounted) Navigator.pop(context);
                 }
               },
             ),
           Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: FilledButton(onPressed: _save, child: const Text('Save')),
+            padding: const EdgeInsets.only(right: 12, left: 4),
+            child: FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: _save, child: const Text('Save')),
           ),
         ],
       ),
@@ -184,26 +191,44 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
             controller: _title,
             autofocus: _isNew,
             textCapitalization: TextCapitalization.sentences,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-            decoration: const InputDecoration(hintText: 'What needs to be done?'),
+            maxLines: null,
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: -0.6, color: AppColors.text),
+            decoration: const InputDecoration(
+              hintText: 'What needs doing?',
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            ),
           ),
-          const SizedBox(height: 12),
           TextField(
             controller: _notes,
             maxLines: null,
-            minLines: 3,
+            minLines: 2,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(hintText: 'Notes, links, acceptance criteria…'),
+            style: TextStyle(color: AppColors.muted, fontSize: 15, height: 1.5),
+            decoration: const InputDecoration(
+              hintText: 'Add notes',
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            ),
           ),
-          const SectionHeader('Status'),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'todo', label: Text('To do'), icon: Icon(Icons.radio_button_unchecked, size: 16)),
-              ButtonSegment(value: 'doing', label: Text('Doing'), icon: Icon(Icons.timelapse_rounded, size: 16)),
-              ButtonSegment(value: 'done', label: Text('Done'), icon: Icon(Icons.check_circle_outline, size: 16)),
-            ],
-            selected: {_status},
-            onSelectionChanged: (s) => setState(() => _status = s.first),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'todo', label: Text('To do')),
+                ButtonSegment(value: 'doing', label: Text('In progress')),
+                ButtonSegment(value: 'done', label: Text('Done')),
+              ],
+              selected: {_status},
+              onSelectionChanged: (s) => setState(() => _status = s.first),
+            ),
           ),
           const SectionHeader('Priority'),
           Row(
@@ -212,198 +237,189 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
                 Expanded(
                   child: Padding(
                     padding: EdgeInsets.only(right: p < 4 ? 8 : 0),
-                    child: _ChoiceBox(
-                      label: const ['Urgent', 'High', 'Normal', 'Low'][p - 1],
-                      color: AppColors.priority(p),
-                      selected: _priority == p,
-                      onTap: () => setState(() => _priority = p),
-                    ),
+                    child: _PriorityBox(p: p, selected: _priority == p, onTap: () => setState(() => _priority = p)),
                   ),
                 ),
             ],
           ),
           const SectionHeader('When'),
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.event_rounded),
-                  title: Text(_due == null ? 'No due date' : fmtDate(_due!)),
-                  trailing: _due == null
-                      ? null
-                      : IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 18),
-                          onPressed: () => setState(() {
-                                _due = null;
-                                _hasTime = false;
-                                _remind = null;
-                              })),
-                  onTap: _pickDate,
-                ),
-                const Divider(indent: 16, endIndent: 16),
-                ListTile(
-                  leading: const Icon(Icons.schedule_rounded),
-                  title: Text(_due != null && _hasTime ? fmtTime(_due!) : 'No time'),
-                  trailing: _hasTime
-                      ? IconButton(icon: const Icon(Icons.close_rounded, size: 18), onPressed: () => setState(() => _hasTime = false))
-                      : null,
-                  onTap: _pickTime,
-                ),
-                const Divider(indent: 16, endIndent: 16),
-                ListTile(
-                  leading: const Icon(Icons.notifications_none_rounded),
-                  title: const Text('Reminder'),
-                  trailing: DropdownButton<int?>(
-                    value: _remind,
-                    underline: const SizedBox(),
-                    items: [
-                      const DropdownMenuItem(value: null, child: Text('None')),
-                      DropdownMenuItem(value: 0, child: Text(_hasTime ? 'At time' : 'Morning (9:00)')),
-                      if (_hasTime) ...[
-                        const DropdownMenuItem(value: 5, child: Text('5 min before')),
-                        const DropdownMenuItem(value: 10, child: Text('10 min before')),
-                        const DropdownMenuItem(value: 30, child: Text('30 min before')),
-                        const DropdownMenuItem(value: 60, child: Text('1 hour before')),
-                        const DropdownMenuItem(value: 1440, child: Text('1 day before')),
-                      ],
-                    ],
-                    onChanged: _due == null
-                        ? null
-                        : (v) => setState(() => _remind = v),
-                  ),
-                ),
-                const Divider(indent: 16, endIndent: 16),
-                ListTile(
-                  leading: const Icon(Icons.repeat_rounded),
-                  title: const Text('Repeat'),
-                  trailing: DropdownButton<String>(
-                    value: _recurrence,
-                    underline: const SizedBox(),
-                    items: const [
-                      DropdownMenuItem(value: 'none', child: Text('Never')),
-                      DropdownMenuItem(value: 'daily', child: Text('Daily')),
-                      DropdownMenuItem(value: 'weekdays', child: Text('Weekdays')),
-                      DropdownMenuItem(value: 'weekly', child: Text('Weekly')),
-                      DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
-                    ],
-                    onChanged: (v) => setState(() {
-                      _recurrence = v ?? 'none';
-                      if (_recurrence != 'none') _due ??= today;
-                    }),
-                  ),
-                ),
-                const Divider(indent: 16, endIndent: 16),
-                ListTile(
-                  leading: const Icon(Icons.hourglass_empty_rounded),
-                  title: const Text('Estimate'),
-                  trailing: DropdownButton<int?>(
-                    value: _estimate != null && [15, 30, 45, 60, 90, 120, 180, 240, 480].contains(_estimate) ? _estimate : null,
-                    hint: Text(_estimate != null ? fmtMinutes(_estimate!) : 'None'),
-                    underline: const SizedBox(),
-                    items: [
-                      const DropdownMenuItem(value: null, child: Text('None')),
-                      for (final m in [15, 30, 45, 60, 90, 120, 180, 240, 480])
-                        DropdownMenuItem(value: m, child: Text(fmtMinutes(m))),
-                    ],
-                    onChanged: (v) => setState(() => _estimate = v),
-                  ),
-                ),
-              ],
+          ListGroup(children: [
+            ListRow(
+              icon: Ic.calendar,
+              title: 'Date',
+              value: _due == null ? 'None' : fmtDate(_due!),
+              trailing: _due == null ? null : _clear(() => setState(() {
+                    _due = null;
+                    _hasTime = false;
+                    _remind = null;
+                  })),
+              onTap: _pickDate,
             ),
-          ),
+            ListRow(
+              icon: Ic.clock,
+              title: 'Time',
+              value: _due != null && _hasTime ? fmtTime(_due!) : 'None',
+              trailing: _hasTime ? _clear(() => setState(() => _hasTime = false)) : null,
+              onTap: _pickTime,
+            ),
+            ListRow(
+              icon: Ic.bell,
+              title: 'Reminder',
+              value: _remindLabel(),
+              chevron: true,
+              onTap: _due == null
+                  ? () => toast(context, 'Set a date first')
+                  : () async {
+                      final r = await pickOption<int?>(context, 'Reminder', [
+                        (null, 'None'),
+                        (0, _hasTime ? 'At time' : 'Morning, 9:00'),
+                        if (_hasTime) ...[(5, '5 min before'), (10, '10 min before'), (30, '30 min before'), (60, '1 hour before'), (1440, '1 day before')],
+                      ], _remind);
+                      if (r != null) setState(() => _remind = r.value);
+                    },
+            ),
+            ListRow(
+              icon: Ic.repeat,
+              title: 'Repeat',
+              value: _recurrenceLabels[_recurrence],
+              chevron: true,
+              onTap: () async {
+                final r = await pickOption<String>(context, 'Repeat', [for (final e in _recurrenceLabels.entries) (e.key, e.value)], _recurrence);
+                if (r != null) {
+                  setState(() {
+                    _recurrence = r.value;
+                    if (_recurrence != 'none') _due ??= today;
+                  });
+                }
+              },
+            ),
+            ListRow(
+              icon: Ic.hourglass,
+              title: 'Estimate',
+              value: _estimate == null ? 'None' : fmtMinutes(_estimate!),
+              chevron: true,
+              onTap: () async {
+                final r = await pickOption<int?>(context, 'Estimate', [
+                  (null, 'None'),
+                  for (final m in [15, 30, 45, 60, 90, 120, 180, 240, 480]) (m, fmtMinutes(m)),
+                ], _estimate);
+                if (r != null) setState(() => _estimate = r.value);
+              },
+            ),
+          ]),
           const SectionHeader('Organize'),
-          DropdownButtonFormField<String?>(
-            initialValue: work.projectById(_projectId) == null ? null : _projectId,
-            decoration: const InputDecoration(labelText: 'Project', prefixIcon: Icon(Icons.folder_outlined)),
-            items: [
-              const DropdownMenuItem(value: null, child: Text('No project')),
-              for (final p in work.projects)
-                DropdownMenuItem(
-                  value: p.id,
-                  child: Row(children: [
-                    Container(width: 10, height: 10, decoration: BoxDecoration(color: Color(p.color), shape: BoxShape.circle)),
-                    const SizedBox(width: 8),
-                    Text(p.name),
-                  ]),
-                ),
-            ],
-            onChanged: (v) => setState(() => _projectId = v),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _tags,
-            decoration: const InputDecoration(labelText: 'Tags', hintText: 'bug, backend, review', prefixIcon: Icon(Icons.tag_rounded)),
-          ),
-          SectionHeader(
-            'Subtasks${_subs.isEmpty ? '' : ' · ${_subs.where((s) => s.done).length}/${_subs.length}'}',
-            trailing: hasKey
-                ? AiButton(label: 'Break down', compact: true, loading: _aiBusy, onPressed: _aiBreakdown)
-                : null,
-          ),
-          if (_subs.isNotEmpty)
-            AppCard(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: ReorderableListView(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                buildDefaultDragHandles: false,
-                onReorderItem: (a, b) => setState(() => _subs.insert(b, _subs.removeAt(a))),
-                children: [
-                  for (var i = 0; i < _subs.length; i++)
-                    ListTile(
-                      key: ValueKey(_subs[i].id),
-                      dense: true,
-                      leading: Checkbox(
-                        value: _subs[i].done,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-                        onChanged: (v) => setState(() => _subs[i].done = v ?? false),
-                      ),
-                      title: Text(_subs[i].title,
-                          style: TextStyle(
-                              fontSize: 14,
-                              decoration: _subs[i].done ? TextDecoration.lineThrough : null,
-                              color: _subs[i].done ? AppColors.muted : null)),
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        IconButton(
-                            icon: const Icon(Icons.close_rounded, size: 18),
-                            onPressed: () => setState(() => _subs.removeAt(i))),
-                        ReorderableDragStartListener(index: i, child: const Icon(Icons.drag_handle_rounded, color: AppColors.muted)),
-                      ]),
-                    ),
-                ],
-              ),
+          ListGroup(children: [
+            ListRow(
+              icon: Ic.folder,
+              title: 'Project',
+              value: project?.name ?? 'None',
+              chevron: true,
+              onTap: () async {
+                final r = await pickOption<String?>(context, 'Project', [
+                  (null, 'No project'),
+                  for (final p in work.projects) (p.id, p.name),
+                ], _projectId);
+                if (r != null) setState(() => _projectId = r.value);
+              },
             ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _subC,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(hintText: 'Add subtask', prefixIcon: Icon(Icons.add_rounded)),
-            onSubmitted: (v) {
-              if (v.trim().isEmpty) return;
-              setState(() => _subs.add(SubTask(title: v.trim())));
-              _subC.clear();
-            },
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
+              child: Row(children: [
+                Icon(Ic.tag, size: 21, color: AppColors.muted),
+                const SizedBox(width: 15),
+                Expanded(
+                  child: TextField(
+                    controller: _tags,
+                    decoration: const InputDecoration(
+                      hintText: 'Tags — bug, backend',
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+          ]),
+          SectionHeader(
+            _subs.isEmpty ? 'Subtasks' : 'Subtasks  ${_subs.where((s) => s.done).length}/${_subs.length}',
+            trailing: hasKey ? AiButton(label: 'Break down', compact: true, loading: _aiBusy, onPressed: _aiBreakdown, icon: Ic.subtasks) : null,
+          ),
+          AppCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(children: [
+              if (_subs.isNotEmpty)
+                ReorderableListView(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  buildDefaultDragHandles: false,
+                  proxyDecorator: (child, _, _) => Material(color: Colors.transparent, child: child),
+                  onReorderItem: (a, b) => setState(() => _subs.insert(b, _subs.removeAt(a))),
+                  children: [
+                    for (var i = 0; i < _subs.length; i++)
+                      Container(
+                        key: ValueKey(_subs[i].id),
+                        color: AppColors.surface,
+                        padding: const EdgeInsets.only(left: 4, right: 8),
+                        child: Row(children: [
+                          Checkbox(value: _subs[i].done, onChanged: (v) => setState(() => _subs[i].done = v ?? false)),
+                          Expanded(
+                            child: Text(_subs[i].title,
+                                style: TextStyle(
+                                    fontSize: 14.5,
+                                    decoration: _subs[i].done ? TextDecoration.lineThrough : null,
+                                    color: _subs[i].done ? AppColors.faint : AppColors.text)),
+                          ),
+                          IconButton(icon: Icon(Ic.close, size: 16, color: AppColors.faint), onPressed: () => setState(() => _subs.removeAt(i))),
+                          ReorderableDragStartListener(index: i, child: Icon(Ic.drag, size: 18, color: AppColors.faint)),
+                        ]),
+                      ),
+                  ],
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 12, 0),
+                child: Row(children: [
+                  Icon(Ic.add, size: 18, color: AppColors.muted),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: _subC,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(
+                        hintText: 'Add a step',
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        contentPadding: EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      onSubmitted: (v) {
+                        if (v.trim().isEmpty) return;
+                        setState(() => _subs.add(SubTask(title: v.trim())));
+                        _subC.clear();
+                      },
+                    ),
+                  ),
+                ]),
+              ),
+            ]),
           ),
           if (!_isNew) ...[
-            const SectionHeader('Activity'),
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _info(Icons.add_circle_outline_rounded, 'Created ${fmtFull(widget.task!.createdAt)}'),
-                  if (widget.task!.completedAt != null)
-                    _info(Icons.check_circle_outline_rounded, 'Completed ${fmtFull(widget.task!.completedAt!)}'),
-                  _info(Icons.timer_outlined, 'Focused ${fmtMinutes(widget.task!.focusMinutes)}'),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 20),
             OutlinedButton.icon(
-              onPressed: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => FocusScreen(task: widget.task))),
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('Start focus session'),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FocusScreen(task: widget.task))),
+              icon: const Icon(Ic.play, size: 16),
+              label: const Text('Start a focus session'),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              'Created ${fmtFull(widget.task!.createdAt)}'
+              '${widget.task!.completedAt != null ? '\nCompleted ${fmtFull(widget.task!.completedAt!)}' : ''}'
+              '${widget.task!.focusMinutes > 0 ? '\nFocused ${fmtMinutes(widget.task!.focusMinutes)}' : ''}',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.faint, fontSize: 12.5, height: 1.6),
             ),
           ],
         ],
@@ -411,38 +427,41 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
     );
   }
 
-  Widget _info(IconData i, String s) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(children: [
-          Icon(i, size: 16, color: AppColors.muted),
-          const SizedBox(width: 8),
-          Expanded(child: Text(s, style: const TextStyle(color: AppColors.muted, fontSize: 13))),
-        ]),
+  Widget _clear(VoidCallback onTap) => Padding(
+        padding: const EdgeInsets.only(left: 6),
+        child: InkWell(onTap: onTap, customBorder: const CircleBorder(), child: Icon(Ic.close, size: 16, color: AppColors.faint)),
       );
 }
 
-class _ChoiceBox extends StatelessWidget {
-  final String label;
-  final Color color;
+class _PriorityBox extends StatelessWidget {
+  final int p;
   final bool selected;
   final VoidCallback onTap;
-  const _ChoiceBox({required this.label, required this.color, required this.selected, required this.onTap});
+  const _PriorityBox({required this.p, required this.selected, required this.onTap});
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 11),
-          decoration: BoxDecoration(
-            color: selected ? color.withValues(alpha: 0.12) : Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: selected ? color : AppColors.border, width: selected ? 1.6 : 1),
-          ),
-          child: Column(children: [
-            Icon(Icons.flag_rounded, size: 18, color: color),
-            const SizedBox(height: 2),
-            Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: selected ? color : AppColors.text)),
-          ]),
+  Widget build(BuildContext context) {
+    final color = AppColors.priority(p);
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.ink : AppColors.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: selected ? AppColors.ink : AppColors.border),
         ),
-      );
+        child: Column(children: [
+          Icon(Ic.flagFill, size: 16, color: selected && p >= 3 ? AppColors.onInk : color),
+          const SizedBox(height: 4),
+          Text(AppColors.priorityLabel(p),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: selected ? AppColors.onInk : AppColors.text)),
+        ]),
+      ),
+    );
+  }
 }

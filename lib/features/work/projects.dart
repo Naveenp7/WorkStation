@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/gemini.dart';
+import '../../core/icons.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
@@ -19,25 +20,26 @@ class ProjectsTab extends StatelessWidget {
     final work = context.watch<WorkStore>();
     if (work.projects.isEmpty) {
       return EmptyState(
-        icon: Icons.folder_open_rounded,
+        icon: Ic.folder,
         title: 'No projects yet',
-        message: 'Group tasks, ideas and AI context per project. The assistant remembers each project\'s stack and goals.',
+        message: 'Group tasks and ideas by project. Add notes about the stack and goals so the assistant understands it.',
         actionLabel: 'New project',
         onAction: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProjectEditorScreen())),
       );
     }
-    final groups = {
-      'active': work.projects.where((p) => p.status == 'active').toList(),
-      'paused': work.projects.where((p) => p.status == 'paused').toList(),
-      'completed': work.projects.where((p) => p.status == 'completed').toList(),
-    };
+    final groups = [
+      ('Active', work.projects.where((p) => p.status == 'active').toList()),
+      ('Paused', work.projects.where((p) => p.status == 'paused').toList()),
+      ('Completed', work.projects.where((p) => p.status == 'completed').toList()),
+    ];
+    var i = 0;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
       children: [
-        for (final g in groups.entries)
-          if (g.value.isNotEmpty) ...[
-            SectionHeader('${g.key[0].toUpperCase()}${g.key.substring(1)} · ${g.value.length}'),
-            for (final p in g.value) _ProjectCard(p),
+        for (final g in groups)
+          if (g.$2.isNotEmpty) ...[
+            SectionHeader('${g.$1}  ${g.$2.length}'),
+            for (final p in g.$2) FadeIn(index: i++, child: _ProjectCard(p)),
           ],
       ],
     );
@@ -54,35 +56,33 @@ class _ProjectCard extends StatelessWidget {
     final open = tasks.where((t) => !t.isDone).length;
     final progress = work.projectProgress(p.id);
     final color = Color(p.color);
+    final overdue = p.deadline != null && p.deadline!.isBefore(DateTime.now()) && p.status != 'completed';
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: AppCard(
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProjectDetailScreen(projectId: p.id))),
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              IconBadge(Icons.folder_rounded, color: color, size: 40),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                  if (p.description.isNotEmpty)
-                    Text(p.description, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
-                ]),
-              ),
-              Text('${(progress * 100).round()}%', style: TextStyle(fontWeight: FontWeight.w800, color: color)),
+              Dot(color, size: 10),
+              const SizedBox(width: 10),
+              Expanded(child: Text(p.name, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: AppColors.text, letterSpacing: -0.3))),
+              Text('${(progress * 100).round()}%', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.muted, fontSize: 13.5)),
             ]),
-            const SizedBox(height: 12),
-            UsageBar(progress, color: color, height: 6),
+            if (p.description.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(p.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.muted, fontSize: 13.5, height: 1.4)),
+            ],
+            const SizedBox(height: 14),
+            UsageBar(progress, color: color, height: 5),
             const SizedBox(height: 10),
             Row(children: [
-              Text('$open open · ${tasks.length - open} done', style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+              Text('$open open · ${tasks.length - open} done', style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
               const Spacer(),
               if (p.deadline != null)
-                Pill('Due ${fmtDay(p.deadline!)}',
-                    color: p.deadline!.isBefore(DateTime.now()) && p.status != 'completed' ? AppColors.danger : AppColors.muted,
-                    icon: Icons.flag_outlined),
+                Text('Due ${fmtDay(p.deadline!)}', style: TextStyle(fontSize: 12.5, color: overdue ? AppColors.danger : AppColors.muted, fontWeight: FontWeight.w500)),
             ]),
           ],
         ),
@@ -100,6 +100,7 @@ class ProjectDetailScreen extends StatefulWidget {
 
 class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   String? _report;
+  String _reportTitle = '';
   bool _loading = false;
   bool _showDone = false;
 
@@ -107,7 +108,10 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     setState(() => _loading = true);
     try {
       final r = await context.read<WorkStore>().aiProjectSummary(p);
-      setState(() => _report = r);
+      setState(() {
+        _report = r;
+        _reportTitle = 'Status report';
+      });
     } on GeminiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
     } finally {
@@ -116,21 +120,23 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   }
 
   Future<void> _ask(Project p) async {
-    final q = await promptText(context, 'Ask about ${p.name}', hint: 'e.g. What should I build next? Draft a README…', maxLines: 3, action: 'Ask');
+    final q = await promptText(context, 'Ask about ${p.name}', hint: 'What should I build next?', maxLines: 3, action: 'Ask');
     if (q == null || q.trim().isEmpty || !mounted) return;
     setState(() => _loading = true);
     try {
       final work = context.read<WorkStore>();
       final brain = context.read<BrainStore>();
-      final related = brain.items.where((i) => i.projectId == p.id).take(5).toList()
-        ..addAll(brain.retrieve('${p.name} $q', limit: 4));
+      final related = brain.items.where((i) => i.projectId == p.id).take(5).toList()..addAll(brain.retrieve('${p.name} $q', limit: 4));
       final ctx = 'Project: ${p.name}\nDescription: ${p.description}\nContext (stack, goals, decisions): ${p.context}\n'
           'Tasks:\n${work.tasksForProject(p.id).map((t) => '- [${t.isDone ? 'x' : ' '}] ${t.title}${t.notes.isNotEmpty ? ' — ${truncate(t.notes, 150)}' : ''}').join('\n')}\n'
           'Ideas: ${work.ideas.where((i) => i.projectId == p.id).map((i) => i.title).join('; ')}\n'
           'Related knowledge:\n${related.toSet().map((i) => '- ${i.displayTitle}: ${truncate(i.aiSummary.isNotEmpty ? i.aiSummary : i.content, 300)}').join('\n')}';
       final r = await context.read<GeminiService>().ask('$ctx\n\nQuestion: $q',
-          system: 'You are a senior engineer who knows this project deeply. Answer using the project context. Be concise and practical; use markdown.');
-      setState(() => _report = '**Q: $q**\n\n$r');
+          system: 'You are a senior engineer who knows this project well. Answer from the project context. Be concise and practical; use markdown.');
+      setState(() {
+        _report = r;
+        _reportTitle = q;
+      });
     } on GeminiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
     } finally {
@@ -142,7 +148,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   Widget build(BuildContext context) {
     final work = context.watch<WorkStore>();
     final p = work.projectById(widget.projectId);
-    if (p == null) return const Scaffold(body: Center(child: Text('Project deleted')));
+    if (p == null) return const Scaffold(body: SizedBox());
     final hasKey = context.read<GeminiService>().ready;
     final tasks = work.tasksForProject(p.id);
     final open = tasks.where((t) => !t.isDone).toList();
@@ -153,45 +159,53 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(p.name),
         actions: [
+          if (p.link.isNotEmpty)
+            IconButton(
+              icon: const Icon(Ic.open, size: 21),
+              onPressed: () => launchUrl(Uri.parse(p.link.startsWith('http') ? p.link : 'https://${p.link}'), mode: LaunchMode.externalApplication),
+            ),
           IconButton(
-            icon: const Icon(Icons.edit_outlined),
+            icon: const Icon(Ic.edit, size: 21),
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProjectEditorScreen(project: p))),
           ),
+          const SizedBox(width: 6),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         heroTag: 'proj-fab',
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TaskEditorScreen(projectId: p.id))),
-        child: const Icon(Icons.add_task_rounded),
+        icon: const Icon(Ic.add, size: 20),
+        label: const Text('Task'),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
         children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(children: [
+              Dot(color, size: 10),
+              const SizedBox(width: 8),
+              Text(p.status[0].toUpperCase() + p.status.substring(1), style: TextStyle(color: AppColors.muted, fontSize: 13, fontWeight: FontWeight.w500)),
+              if (p.deadline != null) Text('  ·  Due ${fmtDate(p.deadline!)}', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+            ]),
+          ),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(p.name, style: Theme.of(context).textTheme.headlineMedium),
+          ),
+          if (p.description.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+              child: Text(p.description, style: TextStyle(color: AppColors.muted, fontSize: 15, height: 1.45)),
+            ),
+          const SizedBox(height: 18),
           AppCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Pill(p.status, color: color),
-                const SizedBox(width: 8),
-                if (p.deadline != null) Pill('Due ${fmtDate(p.deadline!)}', color: AppColors.muted, icon: Icons.flag_outlined),
-                const Spacer(),
-                if (p.link.isNotEmpty)
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.open_in_new_rounded, size: 20),
-                    onPressed: () => launchUrl(Uri.parse(p.link.startsWith('http') ? p.link : 'https://${p.link}'),
-                        mode: LaunchMode.externalApplication),
-                  ),
-              ]),
-              if (p.description.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Text(p.description, style: const TextStyle(height: 1.4)),
-              ],
+            child: Column(children: [
+              UsageBar(work.projectProgress(p.id), color: color, height: 6),
               const SizedBox(height: 14),
-              UsageBar(work.projectProgress(p.id), color: color),
-              const SizedBox(height: 10),
-              Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+              Row(children: [
                 _num('${open.length}', 'Open'),
                 _num('${done.length}', 'Done'),
                 _num(fmtMinutes(focusMin), 'Focused'),
@@ -202,53 +216,53 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
           if (hasKey) ...[
             const SizedBox(height: 12),
             Row(children: [
-              Expanded(child: AiButton(label: 'Status report', loading: _loading, onPressed: () => _summary(p), icon: Icons.summarize_rounded)),
+              Expanded(child: AiButton(label: 'Status report', loading: _loading, onPressed: () => _summary(p), icon: Ic.summary)),
               const SizedBox(width: 10),
-              Expanded(child: AiButton(label: 'Ask project AI', onPressed: _loading ? null : () => _ask(p), icon: Icons.forum_rounded)),
+              Expanded(child: AiButton(label: 'Ask', onPressed: _loading ? null : () => _ask(p), icon: Ic.ask)),
             ]),
           ],
-          if (_report != null) ...[
-            const SizedBox(height: 12),
-            AiResultCard(title: p.name, text: _report!, onClose: () => setState(() => _report = null)),
-          ],
+          Swap(
+            child: _report == null
+                ? const SizedBox(key: ValueKey('n'), width: double.infinity)
+                : Padding(
+                    key: ValueKey(_report),
+                    padding: const EdgeInsets.only(top: 12),
+                    child: AiResultCard(title: _reportTitle, text: _report!, onClose: () => setState(() => _report = null)),
+                  ),
+          ),
           if (p.context.isNotEmpty) ...[
-            const SectionHeader('AI context'),
-            AppCard(child: Text(p.context, style: const TextStyle(fontSize: 13.5, height: 1.45, color: AppColors.muted))),
+            const SectionHeader('Context'),
+            AppCard(child: Text(p.context, style: TextStyle(fontSize: 14, height: 1.5, color: AppColors.muted))),
           ],
           const SectionHeader('Tasks'),
-          QuickAddBar(projectId: p.id, hint: 'Add a task to ${p.name}…'),
+          QuickAddBar(projectId: p.id, hint: 'Add to ${p.name}'),
           const SizedBox(height: 10),
-          if (open.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('No open tasks 🎉', style: TextStyle(color: AppColors.muted))),
-          for (final t in open) TaskTile(task: t, showProject: false),
+          if (open.isEmpty)
+            Padding(padding: const EdgeInsets.all(12), child: Text('No open tasks.', style: TextStyle(color: AppColors.muted)))
+          else
+            TaskList(open, showProject: false),
           if (done.isNotEmpty)
             TextButton(
               onPressed: () => setState(() => _showDone = !_showDone),
-              child: Text(_showDone ? 'Hide completed' : 'Show ${done.length} completed'),
+              child: Text(_showDone ? 'Hide completed' : 'Show ${done.length} completed', style: TextStyle(color: AppColors.muted)),
             ),
-          if (_showDone) for (final t in done) TaskTile(task: t, showProject: false),
+          if (_showDone) TaskList(done, showProject: false),
           if (ideas.isNotEmpty) ...[
             const SectionHeader('Ideas'),
-            for (final i in ideas)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: AppCard(
-                  child: Row(children: [
-                    const Icon(Icons.lightbulb_outline_rounded, color: AppColors.warning),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(i.title, style: const TextStyle(fontWeight: FontWeight.w600))),
-                  ]),
-                ),
-              ),
+            ListGroup(children: [for (final i in ideas) ListRow(icon: Ic.idea, title: i.title)]),
           ],
         ],
       ),
     );
   }
 
-  Widget _num(String v, String l) => Column(children: [
-        Text(v, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-        Text(l, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-      ]);
+  Widget _num(String v, String l) => Expanded(
+        child: Column(children: [
+          Text(v, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17, color: AppColors.text, letterSpacing: -0.4)),
+          const SizedBox(height: 2),
+          Text(l, style: TextStyle(color: AppColors.muted, fontSize: 12)),
+        ]),
+      );
 }
 
 class ProjectEditorScreen extends StatefulWidget {
@@ -293,76 +307,80 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
         actions: [
           if (widget.project != null)
             IconButton(
-              icon: const Icon(Icons.delete_outline_rounded),
+              icon: const Icon(Ic.trash, size: 21),
               onPressed: () async {
-                if (await confirmDialog(context, 'Delete project?', 'Tasks are kept but unlinked from this project.')) {
+                if (await confirmDialog(context, 'Delete project?', 'Its tasks are kept, just unlinked.')) {
                   if (!context.mounted) return;
                   await context.read<WorkStore>().deleteProject(widget.project!);
                   if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
                 }
               },
             ),
-          Padding(padding: const EdgeInsets.only(right: 8), child: FilledButton(onPressed: _save, child: const Text('Save'))),
+          Padding(
+            padding: const EdgeInsets.only(right: 12, left: 4),
+            child: FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: _save, child: const Text('Save')),
+          ),
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
         children: [
-          TextField(controller: _name, autofocus: widget.project == null, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Project name')),
+          TextField(controller: _name, autofocus: widget.project == null, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Name')),
           const SizedBox(height: 12),
           TextField(controller: _desc, maxLines: 3, minLines: 2, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Description')),
           const SizedBox(height: 12),
-          TextField(controller: _link, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Repo / link', prefixIcon: Icon(Icons.link_rounded))),
-          const SectionHeader('AI context'),
+          TextField(controller: _link, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Repository or link')),
+          const SectionHeader('Context for the assistant'),
           TextField(
             controller: _ctx,
             maxLines: 8,
             minLines: 4,
-            decoration: const InputDecoration(
-              hintText: 'Tech stack, architecture, goals, conventions, decisions… The AI uses this whenever you work on this project.',
-            ),
+            decoration: const InputDecoration(hintText: 'Tech stack, architecture, goals, conventions, decisions…'),
           ),
           const SectionHeader('Color'),
-          Wrap(spacing: 10, runSpacing: 10, children: [
+          Wrap(spacing: 12, runSpacing: 12, children: [
             for (final c in AppColors.projectPalette)
               GestureDetector(
                 onTap: () => setState(() => _color = c),
-                child: Container(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
                   width: 36,
                   height: 36,
-                  decoration: BoxDecoration(
-                    color: Color(c),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: _color == c ? AppColors.text : Colors.transparent, width: 2.5),
-                  ),
-                  child: _color == c ? const Icon(Icons.check_rounded, color: Colors.white, size: 18) : null,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _color == c ? AppColors.ink : Colors.transparent, width: 2)),
+                  child: Container(decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle)),
                 ),
               ),
           ]),
           const SectionHeader('Status'),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'active', label: Text('Active')),
-              ButtonSegment(value: 'paused', label: Text('Paused')),
-              ButtonSegment(value: 'completed', label: Text('Completed')),
-            ],
-            selected: {_status},
-            onSelectionChanged: (s) => setState(() => _status = s.first),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'active', label: Text('Active')),
+                ButtonSegment(value: 'paused', label: Text('Paused')),
+                ButtonSegment(value: 'completed', label: Text('Completed')),
+              ],
+              selected: {_status},
+              onSelectionChanged: (s) => setState(() => _status = s.first),
+            ),
           ),
           const SectionHeader('Deadline'),
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: ListTile(
-              leading: const Icon(Icons.flag_outlined),
-              title: Text(_deadline == null ? 'No deadline' : fmtDate(_deadline!)),
-              trailing: _deadline == null ? null : IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => setState(() => _deadline = null)),
+          ListGroup(children: [
+            ListRow(
+              icon: Ic.flag,
+              title: 'Deadline',
+              value: _deadline == null ? 'None' : fmtDate(_deadline!),
+              trailing: _deadline == null
+                  ? null
+                  : InkWell(onTap: () => setState(() => _deadline = null), child: Padding(padding: const EdgeInsets.only(left: 6), child: Icon(Ic.close, size: 16, color: AppColors.faint))),
               onTap: () async {
                 final now = DateTime.now();
                 final d = await showDatePicker(context: context, initialDate: _deadline ?? now, firstDate: DateTime(now.year - 2), lastDate: DateTime(now.year + 5));
                 if (d != null) setState(() => _deadline = d);
               },
             ),
-          ),
+          ]),
         ],
       ),
     );

@@ -42,3 +42,27 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/brand/logo.png
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/brand/icon.png"
+  adaptive_icon_background: "#141414"
+  adaptive_icon_foreground: "assets/brand/icon_foreground.png"
+  adaptive_icon_monochrome: "assets/brand/icon_monochrome.png"
+  remove_alpha_ios: true
+  min_sdk_android: 24
+
+flutter_native_splash:
+  color: "#F6F6F3"
+  image: assets/brand/splash.png
+  color_dark: "#0F0F10"
+  android_12:
+    image: assets/brand/splash_android12.png
+    color: "#F6F6F3"
+    color_dark: "#0F0F10"
+  ios: true
+  android: true
+  fullscreen: false

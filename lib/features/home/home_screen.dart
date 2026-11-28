@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/gemini.dart';
+import '../../core/icons.dart';
 import '../../core/settings.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
@@ -40,6 +41,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  void _push(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
+
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsStore>();
@@ -50,179 +53,181 @@ class _HomeScreenState extends State<HomeScreen> {
     final todayList = work.todayTasks;
     final doneToday = work.completedOn(now).length;
     final totalToday = todayList.length + doneToday;
-    final nextEvent = work.events.where((e) => e.end.isAfter(now)).toList()..sort((a, b) => a.start.compareTo(b.start));
+    final upcoming = work.events.where((e) => e.end.isAfter(now) && sameDay(e.start, now)).toList()
+      ..sort((a, b) => a.start.compareTo(b.start));
     final planToday = work.dailyPlan.isNotEmpty && work.dailyPlanDate != null && sameDay(work.dailyPlanDate!, now);
     final name = settings.userName.isNotEmpty ? settings.userName.split(' ').first : '';
+    final focusList = {...work.overdueTasks, ...todayList}.take(5).toList();
+
+    final body = <Widget>[
+      if (!settings.hasKey) ...[
+        NoKeyBanner(onOpenSettings: () => _push(const SettingsScreen())),
+        const SizedBox(height: 12),
+      ],
+      // ─── Day summary ───
+      AppCard(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            AnimatedCount(doneToday, style: TextStyle(fontSize: 40, fontWeight: FontWeight.w600, letterSpacing: -1.6, color: AppColors.text, height: 1)),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4, left: 4),
+              child: Text(' of $totalToday done', style: TextStyle(fontSize: 15, color: AppColors.muted, fontWeight: FontWeight.w500)),
+            ),
+            const Spacer(),
+            if (work.overdueTasks.isNotEmpty) Pill('${work.overdueTasks.length} overdue', color: AppColors.danger),
+          ]),
+          const SizedBox(height: 14),
+          UsageBar(totalToday == 0 ? 0 : doneToday / totalToday, color: AppColors.accent, height: 6),
+          const SizedBox(height: 16),
+          Row(children: [
+            _MiniStat(label: 'Focus', value: fmtMinutes(work.focusMinutesOn(now))),
+            _MiniStat(label: 'Streak', value: '${work.streak} ${work.streak == 1 ? 'day' : 'days'}'),
+            _MiniStat(label: 'Open tasks', value: '${work.openTasks.length}'),
+          ]),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      // ─── Quick actions ───
+      Row(children: [
+        _Quick(Ic.add, 'Task', () => _push(const TaskEditorScreen())),
+        _Quick(Ic.focus, 'Focus', () => _push(const FocusScreen())),
+        _Quick(Ic.journal, 'Journal', () => _push(JournalEditorScreen(date: today))),
+        _Quick(Ic.box, 'Capture', () => showCaptureSheet(context)),
+      ]),
+      // ─── Plan ───
+      if (settings.hasKey) ...[
+        const SizedBox(height: 12),
+        Swap(
+          child: planToday
+              ? AiResultCard(
+                  key: const ValueKey('plan'),
+                  title: 'Plan for today · ${fmtTime(work.dailyPlanDate!)}',
+                  text: work.dailyPlan,
+                  actions: [AiButton(label: 'Re-plan', compact: true, loading: _planning, onPressed: _plan, icon: Ic.refresh)],
+                )
+              : AppCard(
+                  key: const ValueKey('noplan'),
+                  padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Plan your day', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: AppColors.text)),
+                        const SizedBox(height: 3),
+                        Text('A time-blocked plan built from your tasks and calendar.',
+                            style: TextStyle(fontSize: 13, color: AppColors.muted, height: 1.35)),
+                      ]),
+                    ),
+                    const SizedBox(width: 12),
+                    AiButton(label: 'Plan', primary: true, compact: true, loading: _planning, onPressed: _plan, icon: Ic.plan),
+                  ]),
+                ),
+        ),
+      ],
+      // ─── Up next ───
+      if (upcoming.isNotEmpty) ...[
+        const SectionHeader('Up next'),
+        AppCard(
+          child: Row(children: [
+            Container(width: 3, height: 38, decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(3))),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(upcoming.first.title, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: AppColors.text)),
+                const SizedBox(height: 2),
+                Text('${fmtTime(upcoming.first.start)} – ${fmtTime(upcoming.first.end)}', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+              ]),
+            ),
+            if (upcoming.first.start.isBefore(now))
+              const Row(mainAxisSize: MainAxisSize.min, children: [PulseDot(AppColors.success, size: 7), Text(' Now', style: TextStyle(color: AppColors.success, fontWeight: FontWeight.w600))])
+            else
+              Pill('in ${fmtMinutes(upcoming.first.start.difference(now).inMinutes)}'),
+          ]),
+        ),
+      ],
+      // ─── Tasks ───
+      SectionHeader('Focus today', action: 'All tasks', onAction: () => shell?.go(1)),
+      if (focusList.isEmpty)
+        AppCard(
+          onTap: () => _push(const TaskEditorScreen()),
+          child: Row(children: [
+            Icon(Ic.task, color: AppColors.faint),
+            const SizedBox(width: 12),
+            Expanded(child: Text('Nothing due today. Add a task or pull one from your backlog.', style: TextStyle(color: AppColors.muted, fontSize: 14))),
+          ]),
+        )
+      else
+        TaskList(focusList),
+      // ─── PC ───
+      SectionHeader('Your PC', action: 'Open', onAction: () => shell?.go(3)),
+      const _DesktopCard(),
+      // ─── Vault ───
+      SectionHeader('Vault', action: brain.items.isEmpty ? null : 'See all', onAction: () => shell?.go(4)),
+      Row(children: [
+        _Quick(Ic.note, 'Note', () => _push(const BrainEditorScreen(type: 'note'))),
+        _Quick(Ic.mic, 'Voice', () => _push(const VoiceRecorderScreen())),
+        _Quick(Ic.camera, 'Photo', () => captureImage(context, ImageSource.camera)),
+        _Quick(Ic.link, 'Link', () => _push(const BrainEditorScreen(type: 'link'))),
+      ]),
+      if (brain.items.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        BrainList(brain.items.take(3).toList()),
+      ],
+    ];
 
     return Scaffold(
       body: SafeArea(
+        bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          padding: const EdgeInsets.only(bottom: 32),
           children: [
-            Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(DateFormat('EEEE, d MMMM').format(now).toUpperCase(),
-                      style: const TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
-                  const SizedBox(height: 2),
-                  Text('${greeting()}${name.isNotEmpty ? ', $name' : ''}',
-                      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.7)),
-                ]),
-              ),
-              IconButton.outlined(
-                style: IconButton.styleFrom(side: const BorderSide(color: AppColors.border), backgroundColor: Colors.white),
-                icon: const Icon(Icons.settings_outlined),
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
-              ),
-            ]),
-            const SizedBox(height: 16),
-            if (!settings.hasKey) ...[
-              NoKeyBanner(onOpenSettings: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
-              const SizedBox(height: 12),
-            ],
-
-            // ─── Today progress ───
-            AppCard(
-              padding: const EdgeInsets.all(18),
-              child: Row(children: [
-                RingGauge(
-                  value: totalToday == 0 ? 0 : doneToday / totalToday,
-                  label: 'today',
-                  center: totalToday == 0 ? '–' : '$doneToday/$totalToday',
-                  size: 76,
-                  color: AppColors.success,
-                ),
-                const SizedBox(width: 18),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(
-                      totalToday == 0
-                          ? 'No tasks due today'
-                          : todayList.isEmpty
-                              ? 'All done for today 🎉'
-                              : '${todayList.length} task${todayList.length > 1 ? 's' : ''} left today',
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                    ),
-                    const SizedBox(height: 8),
-                    _miniStat(Icons.timer_outlined, '${fmtMinutes(work.focusMinutesOn(now))} focused', AppColors.primary),
-                    _miniStat(Icons.local_fire_department_rounded, '${work.streak}-day streak', AppColors.warning),
-                    if (work.overdueTasks.isNotEmpty) _miniStat(Icons.error_outline_rounded, '${work.overdueTasks.length} overdue', AppColors.danger),
-                  ]),
-                ),
-              ]),
+            PageHeader(
+              '${greeting()}${name.isNotEmpty ? ', $name' : ''}',
+              eyebrow: DateFormat('EEEE, d MMMM').format(now),
+              actions: [HeaderButton(Ic.settings, tooltip: 'Settings', onTap: () => _push(const SettingsScreen()))],
             ),
-            const SizedBox(height: 12),
-
-            // ─── Quick actions ───
-            Row(children: [
-              _quick(Icons.add_task_rounded, 'Task', AppColors.work, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TaskEditorScreen()))),
-              _quick(Icons.timer_rounded, 'Focus', AppColors.success, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FocusScreen()))),
-              _quick(Icons.edit_note_rounded, 'Journal', AppColors.warning, () => Navigator.push(context, MaterialPageRoute(builder: (_) => JournalEditorScreen(date: today)))),
-              _quick(Icons.bolt_rounded, 'Capture', AppColors.brain, () => showCaptureSheet(context)),
-            ]),
-
-            // ─── AI plan ───
-            if (settings.hasKey) ...[
-              const SizedBox(height: 12),
-              if (planToday)
-                AiResultCard(title: 'Today\'s plan · ${fmtTime(work.dailyPlanDate!)}', text: work.dailyPlan, actions: [
-                  AiButton(label: 'Re-plan', compact: true, loading: _planning, onPressed: _plan, icon: Icons.refresh_rounded),
-                ])
-              else
-                AiButton(label: 'Plan my day with AI', loading: _planning, onPressed: _plan, icon: Icons.wb_sunny_rounded),
-            ],
-
-            // ─── Next event ───
-            if (nextEvent.isNotEmpty && sameDay(nextEvent.first.start, now)) ...[
-              const SectionHeader('Up next'),
-              AppCard(
-                child: Row(children: [
-                  const IconBadge(Icons.event_rounded, color: AppColors.info),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(nextEvent.first.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      Text('${fmtTime(nextEvent.first.start)} – ${fmtTime(nextEvent.first.end)}',
-                          style: const TextStyle(color: AppColors.muted, fontSize: 13)),
-                    ]),
-                  ),
-                  if (nextEvent.first.start.isBefore(now)) const Pill('Now', color: AppColors.success, filled: true)
-                  else Pill('in ${fmtMinutes(nextEvent.first.start.difference(now).inMinutes)}', color: AppColors.info),
-                ]),
-              ),
-            ],
-
-            // ─── Focus list ───
-            SectionHeader('Focus today', action: 'All tasks', onAction: () => shell?.go(1)),
-            if (work.overdueTasks.isEmpty && todayList.isEmpty)
-              AppCard(
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TaskEditorScreen())),
-                child: const Row(children: [
-                  Icon(Icons.wb_twilight_rounded, color: AppColors.muted),
-                  SizedBox(width: 12),
-                  Expanded(child: Text('Nothing scheduled. Add a task or pick something from your backlog.', style: TextStyle(color: AppColors.muted))),
-                ]),
-              )
-            else
-              for (final t in {...work.overdueTasks, ...todayList}.take(5)) TaskTile(task: t),
-
-            // ─── Desktop ───
-            SectionHeader('Desktop', action: 'Open PocketOps', onAction: () => shell?.go(3)),
-            const _DesktopCard(),
-
-            // ─── Brain ───
-            SectionHeader('BrainVault · ${brain.items.length}', action: 'Open', onAction: () => shell?.go(4)),
-            Row(children: [
-              _capture(Icons.sticky_note_2_rounded, 'Note', AppColors.primary,
-                  () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BrainEditorScreen(type: 'note')))),
-              _capture(Icons.mic_rounded, 'Voice', AppColors.pink,
-                  () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VoiceRecorderScreen()))),
-              _capture(Icons.photo_camera_rounded, 'Photo', AppColors.teal, () => captureImage(context, ImageSource.camera)),
-              _capture(Icons.link_rounded, 'Link', AppColors.info,
-                  () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BrainEditorScreen(type: 'link')))),
-            ]),
-            const SizedBox(height: 10),
-            for (final i in brain.items.take(3)) BrainTile(item: i),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: staggered(body)),
+            ),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _miniStat(IconData i, String t, Color c) => Padding(
-        padding: const EdgeInsets.only(bottom: 3),
-        child: Row(children: [
-          Icon(i, size: 15, color: c),
-          const SizedBox(width: 6),
-          Text(t, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+class _MiniStat extends StatelessWidget {
+  final String label;
+  final String value;
+  const _MiniStat({required this.label, required this.value});
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(value, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: AppColors.text, letterSpacing: -0.3)),
+          const SizedBox(height: 1),
+          Text(label, style: TextStyle(fontSize: 12, color: AppColors.muted)),
         ]),
       );
+}
 
-  Widget _quick(IconData icon, String label, Color color, VoidCallback onTap) => Expanded(
+class _Quick extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const _Quick(this.icon, this.label, this.onTap);
+  @override
+  Widget build(BuildContext context) => Expanded(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: AppCard(
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            radius: 18,
+            padding: const EdgeInsets.symmetric(vertical: 14),
             onTap: onTap,
             child: Column(children: [
-              IconBadge(icon, color: color, size: 38),
-              const SizedBox(height: 6),
-              Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-            ]),
-          ),
-        ),
-      );
-
-  Widget _capture(IconData icon, String label, Color color, VoidCallback onTap) => Expanded(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: OutlinedButton(
-            style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 10), backgroundColor: Colors.white),
-            onPressed: onTap,
-            child: Column(children: [
-              Icon(icon, color: color, size: 20),
-              const SizedBox(height: 4),
-              Text(label, style: const TextStyle(fontSize: 12, color: AppColors.text)),
+              Icon(icon, size: 22, color: AppColors.text),
+              const SizedBox(height: 7),
+              Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: AppColors.text)),
             ]),
           ),
         ),
@@ -239,16 +244,17 @@ class _DesktopCard extends StatelessWidget {
     if (d == null) {
       return AppCard(
         onTap: () => shell?.go(3),
-        child: const Row(children: [
-          IconBadge(Icons.desktop_windows_rounded, color: AppColors.ops),
-          SizedBox(width: 12),
+        child: Row(children: [
+          Icon(Ic.pc, color: AppColors.text),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Connect your PC', style: TextStyle(fontWeight: FontWeight.w700)),
-              Text('Monitor CPU, RAM, GPU & dev servers live', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+              Text('Connect your PC', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: AppColors.text)),
+              const SizedBox(height: 2),
+              Text('See CPU, memory and dev servers live.', style: TextStyle(color: AppColors.muted, fontSize: 13)),
             ]),
           ),
-          Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+          Icon(Ic.chevron, size: 16, color: AppColors.faint),
         ]),
       );
     }
@@ -258,41 +264,37 @@ class _DesktopCard extends StatelessWidget {
       onTap: () => shell?.go(3),
       child: Column(children: [
         Row(children: [
-          const IconBadge(Icons.desktop_windows_rounded, color: AppColors.ops),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(d.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-              Text(online ? 'Online · up ${fmtDuration((s['uptime'] as num).toInt())}' : (ops.state == ConnState.connecting ? 'Connecting…' : 'Offline'),
-                  style: TextStyle(color: online ? AppColors.success : AppColors.muted, fontSize: 13, fontWeight: FontWeight.w500)),
-            ]),
-          ),
-          const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+          if (online) const PulseDot(AppColors.success, size: 7) else Dot(AppColors.faint, size: 7),
+          const SizedBox(width: 8),
+          Expanded(child: Text(d.name, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: AppColors.text))),
+          Text(online ? 'up ${fmtDuration((s['uptime'] as num).toInt())}' : (ops.state == ConnState.connecting ? 'Connecting…' : 'Offline'),
+              style: TextStyle(color: AppColors.muted, fontSize: 13)),
         ]),
         if (online) ...[
-          const SizedBox(height: 14),
-          _bar('CPU', (s['cpu']['percent'] as num).toDouble()),
-          _bar('RAM', (s['mem']['percent'] as num).toDouble()),
-          if ((s['gpus'] as List).isNotEmpty) _bar('GPU', (((s['gpus'] as List).first['util'] as num?) ?? 0).toDouble()),
-          const SizedBox(height: 4),
+          const SizedBox(height: 16),
           Row(children: [
-            Text('↑ ${fmtRate(s['net']['up'])}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+            _metric('CPU', (s['cpu']['percent'] as num).toDouble()),
             const SizedBox(width: 14),
-            Text('↓ ${fmtRate(s['net']['down'])}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-            const Spacer(),
-            Text('${s['process_count']} processes', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+            _metric('Memory', (s['mem']['percent'] as num).toDouble()),
+            if ((s['gpus'] as List).isNotEmpty) ...[
+              const SizedBox(width: 14),
+              _metric('GPU', (((s['gpus'] as List).first['util'] as num?) ?? 0).toDouble()),
+            ],
           ]),
         ],
       ]),
     );
   }
 
-  Widget _bar(String l, double v) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Row(children: [
-          SizedBox(width: 38, child: Text(l, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
-          Expanded(child: UsageBar(v / 100)),
-          SizedBox(width: 44, child: Text('${v.round()}%', textAlign: TextAlign.right, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))),
+  Widget _metric(String l, double v) => Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Text(l, style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+            const Spacer(),
+            AnimatedCount(v, format: (x) => '${x.round()}%', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text)),
+          ]),
+          const SizedBox(height: 6),
+          UsageBar(v / 100, height: 5),
         ]),
       );
 }

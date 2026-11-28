@@ -21,6 +21,7 @@ class SettingsStore extends ChangeNotifier {
   int workStartHour = 9;
   int workEndHour = 18;
   bool onboarded = false;
+  String themeMode = 'light'; // light | dark | system
 
   bool get hasKey => apiKey.trim().isNotEmpty;
 
@@ -44,6 +45,7 @@ class SettingsStore extends ChangeNotifier {
     workStartHour = _prefs.getInt('workStartHour') ?? 9;
     workEndHour = _prefs.getInt('workEndHour') ?? 18;
     onboarded = _prefs.getBool('onboarded') ?? false;
+    themeMode = _prefs.getString('themeMode') ?? 'light';
   }
 
   Future<void> setApiKey(String v) async {
@@ -55,6 +57,12 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setModel(String v) async {
     model = v.trim().isEmpty ? kDefaultModel : v.trim();
     await _prefs.setString('model', model);
+    notifyListeners();
+  }
+
+  Future<void> setThemeMode(String v) async {
+    themeMode = v;
+    await _prefs.setString('themeMode', v);
     notifyListeners();
   }
 

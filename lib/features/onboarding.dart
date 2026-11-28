@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/icons.dart';
 import '../core/notifications.dart';
 import '../core/settings.dart';
 import '../core/theme.dart';
-import '../core/widgets.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -30,68 +30,68 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
           children: [
             Align(
               alignment: Alignment.centerLeft,
-              child: Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(gradient: AppColors.aiGradient, borderRadius: BorderRadius.circular(20)),
-                child: const Icon(Icons.auto_awesome, color: Colors.white, size: 32),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Image.asset('assets/brand/logo.png', width: 56, height: 56),
               ),
             ),
-            const SizedBox(height: 24),
-            const Text('Your Personal\nAI Workstation',
-                style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, height: 1.1, letterSpacing: -1)),
-            const SizedBox(height: 12),
-            const Text('Plan your work, monitor your PC and build a second brain — all stored privately on this phone.',
-                style: TextStyle(color: AppColors.muted, fontSize: 15.5, height: 1.45)),
             const SizedBox(height: 28),
-            const _Feature(Icons.check_circle_rounded, AppColors.work, 'Work Assistant',
-                'Tasks, projects, schedule, focus timer, journal & AI daily plans'),
-            const _Feature(Icons.monitor_heart_rounded, AppColors.ops, 'PocketOps',
-                'Live CPU, RAM, GPU, processes & dev servers on your Windows PC'),
-            const _Feature(Icons.psychology_rounded, AppColors.brain, 'BrainVault',
-                'Notes, voice, screenshots, links, PDFs & code — searchable and askable'),
-            const SizedBox(height: 28),
+            Text('Workstation', style: t.displaySmall),
+            const SizedBox(height: 10),
+            Text('Your tasks, your PC and everything you save — in one calm place, kept on this phone.',
+                style: t.bodyLarge?.copyWith(color: AppColors.muted, fontSize: 16.5, height: 1.45)),
+            const SizedBox(height: 30),
+            const _Feature(Ic.work, 'Plan your work', 'Tasks, projects, schedule, focus timer and a daily journal.'),
+            const _Feature(Ic.pc, 'Watch your PC', 'Live CPU, memory, GPU, processes and dev servers over Wi-Fi.'),
+            const _Feature(Ic.vault, 'Remember everything', 'Notes, voice memos, screenshots, links and files — searchable.'),
+            const SizedBox(height: 26),
             TextField(
               controller: _name,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Your name', prefixIcon: Icon(Icons.person_outline_rounded)),
+              decoration: const InputDecoration(labelText: 'Your name'),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: _key,
               obscureText: _obscure,
+              autocorrect: false,
+              enableSuggestions: false,
               decoration: InputDecoration(
-                labelText: 'Gemini API key (optional)',
-                prefixIcon: const Icon(Icons.key_rounded),
+                labelText: 'Gemini API key · optional',
                 suffixIcon: IconButton(
-                  icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                  icon: Icon(_obscure ? Ic.eye : Ic.eyeOff, size: 20),
                   onPressed: () => setState(() => _obscure = !_obscure),
                 ),
               ),
             ),
-            const SizedBox(height: 8),
-            TextButton.icon(
-              style: TextButton.styleFrom(alignment: Alignment.centerLeft),
-              onPressed: () => launchUrl(Uri.parse('https://aistudio.google.com/apikey'), mode: LaunchMode.externalApplication),
-              icon: const Icon(Icons.open_in_new_rounded, size: 16),
-              label: const Text('Get a free key from Google AI Studio'),
-            ),
-            const Text('Your key is stored in encrypted device storage and only sent to Google\'s Gemini API.',
-                style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
-            const SizedBox(height: 28),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(
+                child: Text('Used for planning, summaries and chat. Stored encrypted on this device.',
+                    style: t.bodySmall?.copyWith(height: 1.4)),
+              ),
+              TextButton(
+                onPressed: () => launchUrl(Uri.parse('https://aistudio.google.com/apikey'), mode: LaunchMode.externalApplication),
+                child: const Text('Get a key'),
+              ),
+            ]),
+            const SizedBox(height: 26),
             FilledButton(
               onPressed: _saving ? null : _finish,
               child: _saving
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.onInk))
                   : const Text('Get started'),
             ),
+            const SizedBox(height: 10),
+            Center(child: Text('You can change all of this later in Settings.', style: t.bodySmall)),
           ],
         ),
       ),
@@ -101,24 +101,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
 class _Feature extends StatelessWidget {
   final IconData icon;
-  final Color color;
   final String title;
   final String sub;
-  const _Feature(this.icon, this.color, this.title, this.sub);
+  const _Feature(this.icon, this.title, this.sub);
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.only(bottom: 18),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            IconBadge(icon, color: color, size: 44),
+            Icon(icon, size: 22, color: AppColors.text),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                  Text(title, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5, color: AppColors.text)),
                   const SizedBox(height: 2),
-                  Text(sub, style: const TextStyle(color: AppColors.muted, fontSize: 13, height: 1.3)),
+                  Text(sub, style: TextStyle(color: AppColors.muted, fontSize: 14, height: 1.4)),
                 ],
               ),
             ),

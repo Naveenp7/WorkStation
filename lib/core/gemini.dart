@@ -17,7 +17,8 @@ class GeminiException implements Exception {
 class GeminiFunctionCall {
   final String name;
   final Map<String, dynamic> args;
-  GeminiFunctionCall(this.name, this.args);
+  final String? id;
+  GeminiFunctionCall(this.name, this.args, [this.id]);
 }
 
 class GeminiResult {
@@ -107,7 +108,7 @@ class GeminiService {
       if (part['functionCall'] is Map) {
         final fc = part['functionCall'] as Map;
         calls.add(GeminiFunctionCall(
-            fc['name'] as String, Map<String, dynamic>.from((fc['args'] as Map?) ?? {})));
+            fc['name'] as String, Map<String, dynamic>.from((fc['args'] as Map?) ?? {}), fc['id'] as String?));
       }
     }
     final text = buf.toString().trim();

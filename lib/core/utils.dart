@@ -69,8 +69,8 @@ void toast(BuildContext context, String msg, {bool error = false}) {
   final m = ScaffoldMessenger.maybeOf(context);
   m?.hideCurrentSnackBar();
   m?.showSnackBar(SnackBar(
-    content: Text(msg),
-    backgroundColor: error ? const Color(0xFFB91C1C) : const Color(0xFF111827),
+    content: Text(msg, style: error ? const TextStyle(color: Colors.white) : null),
+    backgroundColor: error ? const Color(0xFFD13438) : null,
   ));
 }
 

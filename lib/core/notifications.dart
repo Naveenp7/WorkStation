@@ -31,6 +31,7 @@ class Notifier {
       );
       await _plugin.initialize(settings: settings);
       _ready = true;
+      await refreshExact();
     } catch (e) {
       debugPrint('Notification init failed: $e');
     }
@@ -42,15 +43,28 @@ class Notifier {
       final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
       await android?.requestNotificationsPermission();
       _exact = await android?.canScheduleExactNotifications() ?? false;
-      if (!_exact) {
-        await android?.requestExactAlarmsPermission();
-        _exact = await android?.canScheduleExactNotifications() ?? false;
-      }
     } else if (Platform.isIOS) {
       await _plugin
           .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
           ?.requestPermissions(alert: true, badge: true, sound: true);
     }
+  }
+
+  bool get exactAllowed => _exact;
+
+  Future<bool> refreshExact() async {
+    if (!_ready || !Platform.isAndroid) return true;
+    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    _exact = await android?.canScheduleExactNotifications() ?? false;
+    return _exact;
+  }
+
+  /// Opens the system page that allows on-time reminders (Android 12+).
+  Future<void> requestExact() async {
+    if (!_ready || !Platform.isAndroid) return;
+    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    await android?.requestExactAlarmsPermission();
+    await refreshExact();
   }
 
   NotificationDetails _details(String channel, String name, {Importance importance = Importance.high}) =>

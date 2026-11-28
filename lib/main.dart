@@ -16,12 +16,7 @@ import 'stores/work_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.dark,
-    systemNavigationBarColor: Colors.white,
-    systemNavigationBarIconBrightness: Brightness.dark,
-  ));
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   await LocalDb.instance.open();
   await Notifier.instance.init();
@@ -48,17 +43,42 @@ Future<void> main() async {
   ));
 }
 
-class WorkstationApp extends StatelessWidget {
+class WorkstationApp extends StatefulWidget {
   const WorkstationApp({super.key});
+  @override
+  State<WorkstationApp> createState() => _WorkstationAppState();
+}
+
+class _WorkstationAppState extends State<WorkstationApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() => setState(() {});
 
   @override
   Widget build(BuildContext context) {
-    final onboarded = context.select<SettingsStore, bool>((s) => s.onboarded);
+    final settings = context.watch<SettingsStore>();
+    final dark = settings.themeMode == 'dark' ||
+        (settings.themeMode == 'system' &&
+            WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark);
+    final theme = buildTheme(dark);
+    SystemChrome.setSystemUIOverlayStyle(theme.appBarTheme.systemOverlayStyle!);
     return MaterialApp(
+      key: ValueKey(dark),
       title: 'Workstation',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(),
-      home: onboarded ? const AppShell() : const OnboardingScreen(),
+      theme: theme,
+      home: settings.onboarded ? const AppShell() : const OnboardingScreen(),
     );
   }
 }

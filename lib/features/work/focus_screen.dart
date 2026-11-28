@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/icons.dart';
 import '../../core/models.dart';
 import '../../core/notifications.dart';
 import '../../core/settings.dart';
@@ -20,7 +21,7 @@ class FocusScreen extends StatefulWidget {
   State<FocusScreen> createState() => _FocusScreenState();
 }
 
-class _FocusScreenState extends State<FocusScreen> {
+class _FocusScreenState extends State<FocusScreen> with SingleTickerProviderStateMixin {
   TaskItem? _task;
   late int _minutes;
   bool _isBreak = false;
@@ -28,7 +29,8 @@ class _FocusScreenState extends State<FocusScreen> {
   Duration? _pausedRemaining;
   DateTime? _sessionStart;
   Timer? _ticker;
-  int _completedRounds = 0;
+  int _rounds = 0;
+  late final AnimationController _breath = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200));
 
   bool get _running => _endsAt != null;
   bool get _paused => _pausedRemaining != null;
@@ -43,6 +45,7 @@ class _FocusScreenState extends State<FocusScreen> {
   @override
   void dispose() {
     _ticker?.cancel();
+    _breath.dispose();
     super.dispose();
   }
 
@@ -54,17 +57,18 @@ class _FocusScreenState extends State<FocusScreen> {
   }
 
   void _start() {
-    final total = Duration(minutes: _minutes);
-    final remaining = _paused ? _pausedRemaining! : total;
+    HapticFeedback.mediumImpact();
+    final remaining = _paused ? _pausedRemaining! : Duration(minutes: _minutes);
     _sessionStart ??= DateTime.now();
     setState(() {
       _endsAt = DateTime.now().add(remaining);
       _pausedRemaining = null;
     });
-    Notifier.instance.schedule('focus-timer', _isBreak ? 'Break over' : 'Focus session complete',
-        _isBreak ? 'Time to get back to work.' : 'Great work${_task != null ? ' on "${_task!.title}"' : ''}! Take a break.', _endsAt!);
+    _breath.repeat(reverse: true);
+    Notifier.instance.schedule('focus-timer', _isBreak ? 'Break is over' : 'Focus session complete',
+        _isBreak ? 'Back to it.' : 'Nice work${_task != null ? ' on “${_task!.title}”' : ''}. Take a short break.', _endsAt!);
     _ticker?.cancel();
-    _ticker = Timer.periodic(const Duration(milliseconds: 500), (_) {
+    _ticker = Timer.periodic(const Duration(milliseconds: 250), (_) {
       if (_remaining == Duration.zero) {
         _complete();
       } else {
@@ -74,7 +78,9 @@ class _FocusScreenState extends State<FocusScreen> {
   }
 
   void _pause() {
+    HapticFeedback.selectionClick();
     _ticker?.cancel();
+    _breath.stop();
     Notifier.instance.cancel('focus-timer');
     setState(() {
       _pausedRemaining = _remaining;
@@ -84,20 +90,19 @@ class _FocusScreenState extends State<FocusScreen> {
 
   Future<void> _complete({bool early = false}) async {
     _ticker?.cancel();
+    _breath.stop();
+    _breath.value = 0;
     Notifier.instance.cancel('focus-timer');
     HapticFeedback.heavyImpact();
     final work = context.read<WorkStore>();
     final settings = context.read<SettingsStore>();
     if (!_isBreak) {
-      final elapsed = early
-          ? (Duration(minutes: _minutes) - _remaining).inMinutes
-          : _minutes;
+      final elapsed = early ? (Duration(minutes: _minutes) - _remaining).inMinutes : _minutes;
       if (elapsed >= 1) {
-        await work.logFocus(FocusSession(
-            taskId: _task?.id, label: _task?.title ?? 'Focus', start: _sessionStart ?? DateTime.now(), minutes: elapsed));
+        await work.logFocus(FocusSession(taskId: _task?.id, label: _task?.title ?? 'Focus', start: _sessionStart ?? DateTime.now(), minutes: elapsed));
+        _rounds++;
+        if (mounted) toast(context, 'Logged ${fmtMinutes(elapsed)} of focus');
       }
-      _completedRounds++;
-      if (mounted && !early) toast(context, 'Logged $elapsed min of focus 🎯');
     }
     setState(() {
       _isBreak = !_isBreak && !early;
@@ -110,6 +115,8 @@ class _FocusScreenState extends State<FocusScreen> {
 
   void _reset() {
     _ticker?.cancel();
+    _breath.stop();
+    _breath.value = 0;
     Notifier.instance.cancel('focus-timer');
     setState(() {
       _endsAt = null;
@@ -120,132 +127,131 @@ class _FocusScreenState extends State<FocusScreen> {
 
   Future<void> _chooseTask() async {
     final work = context.read<WorkStore>();
-    final picked = await showAppSheet<TaskItem?>(
-      context,
-      SheetScaffold(
-        title: 'Focus on…',
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.blur_on_rounded),
-              title: const Text('No specific task'),
-              onTap: () => Navigator.pop(context, null),
-            ),
-            for (final t in work.openTasks.take(40))
-              ListTile(
-                leading: Icon(Icons.circle_outlined, color: AppColors.priority(t.priority), size: 20),
-                title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: t.due != null ? Text(fmtDayTime(t.due!, withTime: t.hasTime)) : null,
-                onTap: () => Navigator.pop(context, t),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (mounted) setState(() => _task = picked);
+    final r = await pickOption<String?>(context, 'Focus on', [
+      (null, 'No specific task'),
+      for (final t in work.openTasks.take(40)) (t.id, t.title),
+    ], _task?.id);
+    if (r != null && mounted) setState(() => _task = work.taskById(r.value));
   }
 
   @override
   Widget build(BuildContext context) {
     final work = context.watch<WorkStore>();
-    final total = Duration(minutes: _minutes).inSeconds;
-    final rem = _remaining.inSeconds;
+    final total = Duration(minutes: _minutes).inMilliseconds;
+    final rem = _remaining.inMilliseconds;
     final progress = total == 0 ? 0.0 : 1 - rem / total;
-    final color = _isBreak ? AppColors.success : AppColors.primary;
-    final mm = (rem ~/ 60).toString().padLeft(2, '0');
-    final ss = (rem % 60).toString().padLeft(2, '0');
-    final todayMin = work.focusMinutesOn(DateTime.now());
+    final color = _isBreak ? AppColors.success : AppColors.accent;
+    final secs = (rem / 1000).ceil();
+    final mm = (secs ~/ 60).toString().padLeft(2, '0');
+    final ss = (secs % 60).toString().padLeft(2, '0');
 
     return Scaffold(
       appBar: AppBar(title: Text(_isBreak ? 'Break' : 'Focus')),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
           child: Column(
             children: [
               AppCard(
                 onTap: _running ? null : _chooseTask,
                 child: Row(children: [
-                  IconBadge(Icons.track_changes_rounded, color: color),
+                  Icon(Ic.target, color: AppColors.muted, size: 22),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('Working on', style: TextStyle(color: AppColors.muted, fontSize: 12)),
-                      Text(_task?.title ?? 'Tap to choose a task',
-                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15), maxLines: 2, overflow: TextOverflow.ellipsis),
+                      Text('Working on', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                      const SizedBox(height: 2),
+                      Text(_task?.title ?? 'Choose a task (optional)',
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: AppColors.text), maxLines: 2, overflow: TextOverflow.ellipsis),
                     ]),
                   ),
-                  if (!_running) const Icon(Icons.unfold_more_rounded, color: AppColors.muted),
+                  if (!_running) Icon(Ic.chevronDown, size: 16, color: AppColors.faint),
                 ]),
               ),
               const Spacer(),
-              SizedBox(
-                width: 260,
-                height: 260,
+              AnimatedBuilder(
+                animation: _breath,
+                builder: (_, child) => Container(
+                  width: 280,
+                  height: 280,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(color: color.withValues(alpha: 0.10 + 0.12 * _breath.value), blurRadius: 40 + 30 * _breath.value, spreadRadius: 2),
+                    ],
+                  ),
+                  child: child,
+                ),
                 child: CustomPaint(
-                  painter: _RingPainter(progress, color),
+                  painter: _RingPainter(progress, color, AppColors.surface2, AppColors.surface),
                   child: Center(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       Text('$mm:$ss',
-                          style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w800, letterSpacing: -2, fontFeatures: [FontFeature.tabularFigures()])),
-                      Text(_isBreak ? 'Recharge' : (_running ? 'Stay focused' : (_paused ? 'Paused' : 'Ready')),
-                          style: const TextStyle(color: AppColors.muted)),
+                          style: TextStyle(
+                              fontSize: 60,
+                              fontWeight: FontWeight.w500,
+                              letterSpacing: -3,
+                              color: AppColors.text,
+                              fontFeatures: const [FontFeature.tabularFigures()])),
+                      const SizedBox(height: 2),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
+                        child: Text(
+                          _isBreak ? 'Recharge' : (_running ? 'Stay with it' : (_paused ? 'Paused' : 'Ready when you are')),
+                          key: ValueKey('$_running$_paused$_isBreak'),
+                          style: TextStyle(color: AppColors.muted, fontSize: 14),
+                        ),
+                      ),
                     ]),
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
-              if (!_running && !_paused)
-                Wrap(
-                  spacing: 8,
-                  children: [
+              const SizedBox(height: 26),
+              AnimatedOpacity(
+                opacity: !_running && !_paused ? 1 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: IgnorePointer(
+                  ignoring: _running || _paused,
+                  child: Wrap(spacing: 8, children: [
                     for (final m in _isBreak ? [3, 5, 10, 15] : [15, 25, 45, 60, 90])
-                      ChoiceChip(
-                        label: Text('$m min'),
-                        selected: _minutes == m,
-                        onSelected: (_) => setState(() => _minutes = m),
-                      ),
-                  ],
+                      SelectChip(label: '$m min', selected: _minutes == m, onTap: () => setState(() => _minutes = m)),
+                  ]),
                 ),
+              ),
               const Spacer(),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (_running || _paused)
-                    IconButton.filledTonal(
-                      iconSize: 28,
-                      onPressed: _reset,
-                      icon: const Icon(Icons.restart_alt_rounded),
-                    ),
-                  const SizedBox(width: 20),
-                  SizedBox(
-                    width: 84,
-                    height: 84,
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(shape: const CircleBorder(), backgroundColor: color, padding: EdgeInsets.zero),
-                      onPressed: _running ? _pause : _start,
-                      child: Icon(_running ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 42),
+                  _side(Ic.undo, 'Reset', _running || _paused ? _reset : null),
+                  const SizedBox(width: 28),
+                  GestureDetector(
+                    onTap: _running ? _pause : _start,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      width: 84,
+                      height: 84,
+                      decoration: BoxDecoration(color: AppColors.ink, shape: BoxShape.circle),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 180),
+                        transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                        child: Icon(_running ? Ic.pause : Ic.play, key: ValueKey(_running), size: 32, color: AppColors.onInk),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 20),
-                  if (_running || _paused)
-                    IconButton.filledTonal(
-                      iconSize: 28,
-                      tooltip: 'Finish now',
-                      onPressed: () => _complete(early: true),
-                      icon: const Icon(Icons.stop_rounded),
-                    ),
+                  const SizedBox(width: 28),
+                  _side(Ic.stop, 'Finish', _running || _paused ? () => _complete(early: true) : null),
                 ],
               ),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _stat('Today', fmtMinutes(todayMin)),
-                  _stat('Rounds', '$_completedRounds'),
+              const SizedBox(height: 28),
+              AppCard(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: Row(children: [
+                  _stat('Today', fmtMinutes(work.focusMinutesOn(DateTime.now()))),
+                  Container(width: 1, height: 30, color: AppColors.border),
+                  _stat('Sessions', '$_rounds'),
+                  Container(width: 1, height: 30, color: AppColors.border),
                   _stat('Streak', '${work.streak}d'),
-                ],
+                ]),
               ),
             ],
           ),
@@ -254,31 +260,69 @@ class _FocusScreenState extends State<FocusScreen> {
     );
   }
 
-  Widget _stat(String l, String v) => Column(children: [
-        Text(v, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-        Text(l, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-      ]);
+  Widget _side(IconData i, String label, VoidCallback? onTap) => AnimatedOpacity(
+        opacity: onTap == null ? 0.3 : 1,
+        duration: const Duration(milliseconds: 200),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Material(
+            color: AppColors.surface,
+            shape: CircleBorder(side: BorderSide(color: AppColors.border)),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: SizedBox(width: 54, height: 54, child: Icon(i, size: 20, color: AppColors.text)),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(label, style: TextStyle(fontSize: 12, color: AppColors.muted)),
+        ]),
+      );
+
+  Widget _stat(String l, String v) => Expanded(
+        child: Column(children: [
+          Text(v, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17, color: AppColors.text, letterSpacing: -0.4)),
+          const SizedBox(height: 2),
+          Text(l, style: TextStyle(color: AppColors.muted, fontSize: 12)),
+        ]),
+      );
 }
 
 class _RingPainter extends CustomPainter {
   final double progress;
   final Color color;
-  _RingPainter(this.progress, this.color);
+  final Color track;
+  final Color fill;
+  _RingPainter(this.progress, this.color, this.track, this.fill);
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
-    final r = size.width / 2 - 10;
-    final bg = Paint()
-      ..color = color.withValues(alpha: 0.1)
+    final r = size.width / 2 - 8;
+    canvas.drawCircle(c, r, Paint()..color = fill);
+    canvas.drawCircle(c, r, Paint()
+      ..color = track
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 14;
-    final fg = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 14;
-    canvas.drawCircle(c, r, bg);
-    canvas.drawArc(Rect.fromCircle(center: c, radius: r), -pi / 2, 2 * pi * progress.clamp(0, 1), false, fg);
+      ..strokeWidth = 10);
+    canvas.drawArc(
+      Rect.fromCircle(center: c, radius: r),
+      -pi / 2,
+      2 * pi * progress.clamp(0, 1),
+      false,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 10,
+    );
+    // tick marks
+    final tick = Paint()
+      ..color = track
+      ..strokeWidth = 2;
+    for (var i = 0; i < 60; i++) {
+      final a = -pi / 2 + i * 2 * pi / 60;
+      final len = i % 5 == 0 ? 8.0 : 4.0;
+      final inner = r - 16 - len;
+      canvas.drawLine(c + Offset(cos(a), sin(a)) * inner, c + Offset(cos(a), sin(a)) * (r - 16), tick);
+    }
   }
 
   @override

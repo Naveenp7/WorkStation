@@ -124,7 +124,7 @@ class ChatStore extends ChangeNotifier {
             result = {'error': e.toString()};
           }
           responses.add({
-            'functionResponse': {'name': call.name, 'response': result}
+            'functionResponse': {'name': call.name, 'response': result, if (call.id != null) 'id': call.id}
           });
         }
         history.add({'role': 'user', 'parts': responses});

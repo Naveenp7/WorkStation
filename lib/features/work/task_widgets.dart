@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/icons.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
@@ -15,7 +16,8 @@ class TaskCheck extends StatelessWidget {
   const TaskCheck({super.key, required this.task, required this.onTap});
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.priority(task.priority);
+    final strong = task.priority <= 2 && !task.isDone;
+    final c = strong ? AppColors.priority(task.priority) : AppColors.faint;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
@@ -23,23 +25,44 @@ class TaskCheck extends StatelessWidget {
         onTap();
       },
       child: Padding(
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.all(6),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          width: 24,
-          height: 24,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutBack,
+          width: 22,
+          height: 22,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: task.isDone ? AppColors.success : (task.status == 'doing' ? c.withValues(alpha: 0.15) : Colors.transparent),
-            border: Border.all(color: task.isDone ? AppColors.success : c, width: 2),
+            color: task.isDone ? AppColors.ink : Colors.transparent,
+            border: Border.all(color: task.isDone ? AppColors.ink : c, width: 1.6),
           ),
           child: task.isDone
-              ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+              ? Icon(Ic.check, size: 13, color: AppColors.onInk)
               : task.status == 'doing'
-                  ? Icon(Icons.more_horiz_rounded, size: 14, color: c)
+                  ? Center(child: Dot(c == AppColors.faint ? AppColors.accent : c, size: 8))
                   : null,
         ),
       ),
+    );
+  }
+}
+
+/// A list of tasks rendered inside one grouped card.
+class TaskList extends StatelessWidget {
+  final List<TaskItem> tasks;
+  final bool showProject;
+  const TaskList(this.tasks, {super.key, this.showProject = true});
+  @override
+  Widget build(BuildContext context) {
+    if (tasks.isEmpty) return const SizedBox.shrink();
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(children: [
+        for (var i = 0; i < tasks.length; i++) ...[
+          TaskTile(task: tasks[i], showProject: showProject),
+          if (i < tasks.length - 1) Divider(indent: 50, color: AppColors.border),
+        ],
+      ]),
     );
   }
 }
@@ -57,46 +80,45 @@ class TaskTile extends StatelessWidget {
     final meta = <Widget>[
       if (task.due != null)
         _Meta(
-          Icons.event_rounded,
+          null,
           fmtDayTime(task.due!, withTime: task.hasTime),
-          task.isOverdue ? AppColors.danger : (sameDay(task.due!, DateTime.now()) ? AppColors.primary : AppColors.muted),
+          task.isOverdue ? AppColors.danger : (sameDay(task.due!, DateTime.now()) ? AppColors.accent : AppColors.muted),
         ),
-      if (task.recurrence != 'none') const _Meta(Icons.repeat_rounded, '', AppColors.muted),
-      if (task.reminderAt != null && !task.isDone) const _Meta(Icons.notifications_none_rounded, '', AppColors.muted),
-      if (task.subtasks.isNotEmpty) _Meta(Icons.checklist_rounded, '$subsDone/${task.subtasks.length}', AppColors.muted),
+      if (task.recurrence != 'none') _Meta(Ic.repeat, '', AppColors.muted),
+      if (task.reminderAt != null && !task.isDone) _Meta(Ic.bell, '', AppColors.muted),
+      if (task.subtasks.isNotEmpty) _Meta(Ic.subtasks, '$subsDone/${task.subtasks.length}', AppColors.muted),
       if (p != null)
         Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: Color(p.color), shape: BoxShape.circle)),
-          const SizedBox(width: 4),
-          Text(p.name, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+          Dot(Color(p.color), size: 7),
+          const SizedBox(width: 5),
+          Text(p.name, style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
         ]),
-      for (final t in task.tags.take(3)) Text('#$t', style: const TextStyle(fontSize: 12, color: AppColors.violet)),
+      for (final t in task.tags.take(2)) Text('#$t', style: TextStyle(fontSize: 12.5, color: AppColors.faint)),
     ];
     return Dismissible(
       key: ValueKey(task.id),
-      background: _swipeBg(Alignment.centerLeft, AppColors.success, task.isDone ? Icons.undo_rounded : Icons.check_rounded),
-      secondaryBackground: _swipeBg(Alignment.centerRight, AppColors.danger, Icons.delete_outline_rounded),
+      background: _swipeBg(Alignment.centerLeft, AppColors.success, task.isDone ? Ic.undo : Ic.check, task.isDone ? 'Reopen' : 'Done'),
+      secondaryBackground: _swipeBg(Alignment.centerRight, AppColors.danger, Ic.trash, 'Delete'),
       confirmDismiss: (dir) async {
         if (dir == DismissDirection.startToEnd) {
           await work.toggleDone(task);
           return false;
         }
-        return confirmDialog(context, 'Delete task?', '"${task.title}" will be removed.');
+        return confirmDialog(context, 'Delete task?', '“${task.title}” will be removed.');
       },
       onDismissed: (_) => work.deleteTask(task),
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: AppCard(
-          padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TaskEditorScreen(task: task))),
+      child: InkWell(
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TaskEditorScreen(task: task))),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 10, 16, 10),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               TaskCheck(task: task, onTap: () => work.toggleDone(task)),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 3),
+                  padding: const EdgeInsets.only(top: 6),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -104,14 +126,17 @@ class TaskTile extends StatelessWidget {
                         task.title,
                         style: TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
+                          height: 1.3,
+                          letterSpacing: -0.1,
                           decoration: task.isDone ? TextDecoration.lineThrough : null,
-                          color: task.isDone ? AppColors.muted : AppColors.text,
+                          decorationColor: AppColors.faint,
+                          color: task.isDone ? AppColors.faint : AppColors.text,
                         ),
                       ),
                       if (meta.isNotEmpty) ...[
-                        const SizedBox(height: 5),
-                        Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: meta),
+                        const SizedBox(height: 4),
+                        Wrap(spacing: 10, runSpacing: 3, crossAxisAlignment: WrapCrossAlignment.center, children: meta),
                       ],
                     ],
                   ),
@@ -119,8 +144,8 @@ class TaskTile extends StatelessWidget {
               ),
               if (task.priority <= 2 && !task.isDone)
                 Padding(
-                  padding: const EdgeInsets.only(top: 3, left: 6),
-                  child: Pill(task.priority == 1 ? 'Urgent' : 'High', color: AppColors.priority(task.priority)),
+                  padding: const EdgeInsets.only(top: 7, left: 8),
+                  child: Icon(Ic.flagFill, size: 15, color: AppColors.priority(task.priority)),
                 ),
             ],
           ),
@@ -129,17 +154,20 @@ class TaskTile extends StatelessWidget {
     );
   }
 
-  Widget _swipeBg(Alignment a, Color c, IconData i) => Container(
-        margin: const EdgeInsets.only(bottom: 8),
+  Widget _swipeBg(Alignment a, Color c, IconData i, String label) => Container(
+        color: c,
         padding: const EdgeInsets.symmetric(horizontal: 22),
         alignment: a,
-        decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(18)),
-        child: Icon(i, color: Colors.white),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(i, color: Colors.white, size: 20),
+          const SizedBox(width: 8),
+          Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+        ]),
       );
 }
 
 class _Meta extends StatelessWidget {
-  final IconData icon;
+  final IconData? icon;
   final String text;
   final Color color;
   const _Meta(this.icon, this.text, this.color);
@@ -147,11 +175,9 @@ class _Meta extends StatelessWidget {
   Widget build(BuildContext context) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: color),
-          if (text.isNotEmpty) ...[
-            const SizedBox(width: 3),
-            Text(text, style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w500)),
-          ],
+          if (icon != null) Icon(icon, size: 13, color: color),
+          if (icon != null && text.isNotEmpty) const SizedBox(width: 3),
+          if (text.isNotEmpty) Text(text, style: TextStyle(fontSize: 12.5, color: color, fontWeight: FontWeight.w500)),
         ],
       );
 }
@@ -160,7 +186,7 @@ class _Meta extends StatelessWidget {
 class QuickAddBar extends StatefulWidget {
   final String? projectId;
   final String hint;
-  const QuickAddBar({super.key, this.projectId, this.hint = 'Add task… e.g. "Fix login bug tomorrow 5pm p1 #auth"'});
+  const QuickAddBar({super.key, this.projectId, this.hint = 'Add a task'});
   @override
   State<QuickAddBar> createState() => _QuickAddBarState();
 }
@@ -169,6 +195,12 @@ class _QuickAddBarState extends State<QuickAddBar> {
   final _c = TextEditingController();
   final _focus = FocusNode();
   ParsedTask? _preview;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() => setState(() {}));
+  }
 
   @override
   void dispose() {
@@ -183,13 +215,16 @@ class _QuickAddBarState extends State<QuickAddBar> {
     final t = await context.read<WorkStore>().quickAdd(text, projectId: widget.projectId);
     _c.clear();
     setState(() => _preview = null);
+    HapticFeedback.lightImpact();
     if (mounted) {
-      toast(context, 'Added "${t.title}"${t.due != null ? ' · ${fmtDayTime(t.due!, withTime: t.hasTime)}' : ''}');
+      toast(context, 'Added “${t.title}”${t.due != null ? ' · ${fmtDayTime(t.due!, withTime: t.hasTime)}' : ''}');
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = _preview;
+    final hasChips = p != null && (p.due != null || p.priority != null || p.tags.isNotEmpty || p.recurrence != 'none' || p.projectName != null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -202,26 +237,40 @@ class _QuickAddBarState extends State<QuickAddBar> {
           onSubmitted: (_) => _submit(),
           decoration: InputDecoration(
             hintText: widget.hint,
-            hintStyle: const TextStyle(fontSize: 13.5, color: AppColors.muted),
-            prefixIcon: const Icon(Icons.add_rounded, color: AppColors.primary),
+            prefixIcon: Icon(Ic.add, size: 20, color: AppColors.muted),
             suffixIcon: _c.text.isEmpty
                 ? null
-                : IconButton(icon: const Icon(Icons.arrow_upward_rounded, color: AppColors.primary), onPressed: _submit),
+                : Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: IconButton.filled(
+                      style: IconButton.styleFrom(backgroundColor: AppColors.ink, foregroundColor: AppColors.onInk),
+                      icon: const Icon(Ic.send, size: 18),
+                      onPressed: _submit,
+                    ),
+                  ),
           ),
         ),
-        if (_preview != null && (_preview!.due != null || _preview!.priority != null || _preview!.tags.isNotEmpty || _preview!.recurrence != 'none'))
-          Padding(
-            padding: const EdgeInsets.only(top: 8, left: 4),
-            child: Wrap(spacing: 6, runSpacing: 6, children: [
-              if (_preview!.due != null)
-                Pill(fmtDayTime(_preview!.due!, withTime: _preview!.hasTime), icon: Icons.event_rounded),
-              if (_preview!.priority != null)
-                Pill('P${_preview!.priority}', color: AppColors.priority(_preview!.priority!), icon: Icons.flag_rounded),
-              if (_preview!.recurrence != 'none') Pill(_preview!.recurrence, color: AppColors.teal, icon: Icons.repeat_rounded),
-              for (final t in _preview!.tags) Pill('#$t', color: AppColors.violet),
-              if (_preview!.projectName != null) Pill('@${_preview!.projectName}', color: AppColors.info),
-            ]),
-          ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 180),
+          child: hasChips
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 8, left: 4),
+                  child: Wrap(spacing: 6, runSpacing: 6, children: [
+                    if (p.due != null) Pill(fmtDayTime(p.due!, withTime: p.hasTime), icon: Ic.calendar),
+                    if (p.priority != null) Pill(AppColors.priorityLabel(p.priority!), color: AppColors.priority(p.priority!), icon: Ic.flagFill),
+                    if (p.recurrence != 'none') Pill(p.recurrence, icon: Ic.repeat),
+                    for (final t in p.tags) Pill('#$t'),
+                    if (p.projectName != null) Pill('@${p.projectName}', icon: Ic.folder),
+                  ]),
+                )
+              : (_focus.hasFocus && _c.text.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 8, left: 6),
+                      child: Text('Try “Review PR tomorrow 10am high #backend”',
+                          style: TextStyle(fontSize: 12.5, color: AppColors.faint)),
+                    )
+                  : const SizedBox(width: double.infinity)),
+        ),
       ],
     );
   }

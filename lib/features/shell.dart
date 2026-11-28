@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../core/icons.dart';
+import '../core/theme.dart';
 import '../stores/ops_store.dart';
 import 'assistant/assistant_screen.dart';
 import 'brain/brain_screen.dart';
@@ -20,10 +23,13 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int index = 0;
   final _visited = <int>{0};
 
-  void go(int i) => setState(() {
-        index = i;
-        _visited.add(i);
-      });
+  void go(int i) {
+    if (i != index) HapticFeedback.selectionClick();
+    setState(() {
+      index = i;
+      _visited.add(i);
+    });
+  }
 
   @override
   void initState() {
@@ -47,15 +53,17 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
+  static const _items = [
+    (Ic.today, Ic.todayFill, 'Today'),
+    (Ic.work, Ic.workFill, 'Work'),
+    (Ic.assistant, Ic.assistantFill, 'Assistant'),
+    (Ic.pc, Ic.pcFill, 'PC'),
+    (Ic.vault, Ic.vaultFill, 'Vault'),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final pages = <Widget>[
-      const HomeScreen(),
-      const WorkScreen(),
-      const AssistantScreen(),
-      const OpsScreen(),
-      const BrainScreen(),
-    ];
+    const pages = <Widget>[HomeScreen(), WorkScreen(), AssistantScreen(), OpsScreen(), BrainScreen()];
     return PopScope(
       canPop: index == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -68,23 +76,68 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
             for (var i = 0; i < pages.length; i++) _visited.contains(i) ? pages[i] : const SizedBox.shrink(),
           ],
         ),
-        bottomNavigationBar: Container(
-          decoration: const BoxDecoration(
-            border: Border(top: BorderSide(color: Color(0xFFE7E8F0))),
+        bottomNavigationBar: DecoratedBox(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            border: Border(top: BorderSide(color: AppColors.border)),
           ),
-          child: NavigationBar(
-            selectedIndex: index,
-            onDestinationSelected: go,
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            destinations: const [
-              NavigationDestination(icon: Icon(Icons.space_dashboard_outlined), selectedIcon: Icon(Icons.space_dashboard_rounded), label: 'Home'),
-              NavigationDestination(icon: Icon(Icons.check_circle_outline_rounded), selectedIcon: Icon(Icons.check_circle_rounded), label: 'Work'),
-              NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome), label: 'Assistant'),
-              NavigationDestination(icon: Icon(Icons.monitor_heart_outlined), selectedIcon: Icon(Icons.monitor_heart_rounded), label: 'Ops'),
-              NavigationDestination(icon: Icon(Icons.psychology_outlined), selectedIcon: Icon(Icons.psychology_rounded), label: 'Brain'),
-            ],
+          child: SafeArea(
+            top: false,
+            child: SizedBox(
+              height: 62,
+              child: Row(
+                children: [
+                  for (var i = 0; i < _items.length; i++)
+                    Expanded(
+                      child: _NavItem(
+                        icon: _items[i].$1,
+                        selectedIcon: _items[i].$2,
+                        label: _items[i].$3,
+                        selected: index == i,
+                        onTap: () => go(i),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _NavItem({required this.icon, required this.selectedIcon, required this.label, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = selected ? AppColors.ink : AppColors.faint;
+    return InkResponse(
+      onTap: onTap,
+      radius: 36,
+      highlightShape: BoxShape.circle,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            transitionBuilder: (child, a) => ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(a), child: child),
+            child: Icon(selected ? selectedIcon : icon, key: ValueKey(selected), size: 24, color: c),
+          ),
+          const SizedBox(height: 4),
+          Text(label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected ? AppColors.text : AppColors.muted,
+              )),
+        ],
       ),
     );
   }
