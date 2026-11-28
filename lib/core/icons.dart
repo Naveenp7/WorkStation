@@ -109,6 +109,16 @@ class Ic {
   static const IconData uptime = IconData(0xe19e, fontFamily: 'PhosphorRegular', fontPackage: 'phosphor_flutter');
   static const IconData bookmark = IconData(0xe0ea, fontFamily: 'PhosphorRegular', fontPackage: 'phosphor_flutter');
 
+  // standby
+  static const IconData standby = IconData(0xe006, fontFamily: 'PhosphorRegular', fontPackage: 'phosphor_flutter');
+  static const IconData music = IconData(0xe340, fontFamily: 'PhosphorRegular', fontPackage: 'phosphor_flutter');
+  static const IconData skipBack = IconData(0xe5a4, fontFamily: 'PhosphorFill', fontPackage: 'phosphor_flutter');
+  static const IconData skipForward = IconData(0xe5a6, fontFamily: 'PhosphorFill', fontPackage: 'phosphor_flutter');
+  static const IconData volUp = IconData(0xe44a, fontFamily: 'PhosphorRegular', fontPackage: 'phosphor_flutter');
+  static const IconData volDown = IconData(0xe44c, fontFamily: 'PhosphorRegular', fontPackage: 'phosphor_flutter');
+  static const IconData phone = IconData(0xe1e0, fontFamily: 'PhosphorRegular', fontPackage: 'phosphor_flutter');
+  static const IconData dim = IconData(0xe58e, fontFamily: 'PhosphorRegular', fontPackage: 'phosphor_flutter');
+
   // vault
   static const IconData note = IconData(0xe348, fontFamily: 'PhosphorRegular', fontPackage: 'phosphor_flutter');
   static const IconData mic = IconData(0xe326, fontFamily: 'PhosphorRegular', fontPackage: 'phosphor_flutter');

@@ -604,6 +604,64 @@ def now_playing():
     except Exception as e:
         return {"available": True, "playing": False, "title": "", "artist": "", "app": "", "error": str(e)[:120]}
 
+
+# ───────────────────────────── files ─────────────────────────────
+
+def _quick_places():
+    home = os.path.expanduser("~")
+    places = []
+    for name in ("Desktop", "Downloads", "Documents", "Pictures", "Videos", "Music"):
+        p = os.path.join(home, name)
+        if os.path.isdir(p):
+            places.append({"name": name, "path": p})
+    places.append({"name": "Home", "path": home})
+    return places
+
+
+def list_dir(path):
+    if not path:
+        drives = []
+        for part in psutil.disk_partitions(all=False):
+            if IS_WIN and ("cdrom" in part.opts or part.fstype == ""):
+                continue
+            try:
+                u = psutil.disk_usage(part.mountpoint)
+                drives.append({"name": part.mountpoint, "path": part.mountpoint, "is_dir": True, "drive": True,
+                               "size": u.total, "free": u.free})
+            except Exception:
+                continue
+        return {"path": "", "parent": None, "entries": drives, "places": _quick_places()}
+    path = os.path.abspath(path)
+    if not os.path.isdir(path):
+        raise FileNotFoundError(f"Folder not found: {path}")
+    entries = []
+    with os.scandir(path) as it:
+        for e in it:
+            try:
+                if e.name.startswith(".") or e.name in ("desktop.ini", "$RECYCLE.BIN", "System Volume Information"):
+                    continue
+                st = e.stat(follow_symlinks=False)
+                is_dir = e.is_dir(follow_symlinks=False)
+                entries.append({"name": e.name, "path": e.path, "is_dir": is_dir,
+                                "size": 0 if is_dir else st.st_size, "modified": int(st.st_mtime * 1000)})
+            except (PermissionError, OSError):
+                continue
+    entries.sort(key=lambda x: (not x["is_dir"], x["name"].lower()))
+    parent = os.path.dirname(path)
+    if parent == path:
+        parent = ""
+    return {"path": path, "parent": parent, "entries": entries[:3000], "truncated": len(entries) > 3000}
+
+
+def unique_path(folder, name):
+    base, ext = os.path.splitext(os.path.basename(name))
+    candidate = os.path.join(folder, base + ext)
+    n = 1
+    while os.path.exists(candidate):
+        candidate = os.path.join(folder, f"{base} ({n}){ext}")
+        n += 1
+    return candidate
+
 # ───────────────────────────── HTTP API ─────────────────────────────
 
 class Handler(BaseHTTPRequestHandler):
@@ -770,6 +828,41 @@ class Handler(BaseHTTPRequestHandler):
                 b = self._body()
                 msg = do_action(b.get("action"), b.get("value"))
                 return self._send(200, {"ok": True, "message": msg})
+            if path == "/api/files/list" and method == "GET":
+                return self._send(200, list_dir(q.get("path", "")))
+            if path == "/api/files/download" and method == "GET":
+                fp = os.path.abspath(q.get("path", ""))
+                if not os.path.isfile(fp):
+                    return self._send(404, {"error": "File not found"})
+                size = os.path.getsize(fp)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(size))
+                self.send_header("Content-Disposition", 'attachment; filename="%s"' % os.path.basename(fp).replace('"', ""))
+                self.end_headers()
+                with open(fp, "rb") as fh:
+                    while True:
+                        chunk = fh.read(256 * 1024)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                return
+            if path == "/api/files/upload" and method == "POST":
+                folder = os.path.abspath(q.get("dir", ""))
+                name = os.path.basename(q.get("name", "") or "upload.bin")
+                if not os.path.isdir(folder):
+                    return self._send(404, {"error": "Folder not found"})
+                n = int(self.headers.get("Content-Length") or 0)
+                target = unique_path(folder, name)
+                with open(target, "wb") as out:
+                    left = n
+                    while left > 0:
+                        chunk = self.rfile.read(min(256 * 1024, left))
+                        if not chunk:
+                            break
+                        out.write(chunk)
+                        left -= len(chunk)
+                return self._send(200, {"ok": True, "path": target, "message": f"Saved to {target}"})
             if path == "/api/media" and method == "GET":
                 return self._send(200, now_playing())
             if path == "/api/media" and method == "POST":
@@ -783,6 +876,10 @@ class Handler(BaseHTTPRequestHandler):
                 png = screenshot_png()
                 return self._send(200, raw=png, ctype="image/png")
             return self._send(404, {"error": "Not found"})
+        except FileNotFoundError as e:
+            return self._send(404, {"error": str(e)})
+        except PermissionError:
+            return self._send(403, {"error": "Windows denied access to this location"})
         except psutil.NoSuchProcess:
             return self._send(404, {"error": "Process no longer exists"})
         except psutil.AccessDenied:

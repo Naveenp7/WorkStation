@@ -17,6 +17,7 @@ import 'stores/work_store.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
   await LocalDb.instance.open();
   await Notifier.instance.init();

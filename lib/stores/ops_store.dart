@@ -368,6 +368,61 @@ class OpsStore extends ChangeNotifier {
     return r['message'] ?? 'Done';
   }
 
+  // ───────── Files ─────────
+
+  Future<Map<String, dynamic>> listFiles(String path) async =>
+      Map<String, dynamic>.from(await _req('GET', '/api/files/list?path=${Uri.encodeComponent(path)}', timeout: const Duration(seconds: 15)));
+
+  /// Streams a PC file into [target], reporting progress 0..1.
+  Future<File> downloadFile(String remotePath, File target, {void Function(double)? onProgress}) async {
+    final d = active;
+    if (d == null) throw OpsException('No PC paired.');
+    final client = http.Client();
+    try {
+      final req = http.Request('GET', Uri.parse('${d.baseUrl}/api/files/download?path=${Uri.encodeComponent(remotePath)}'))
+        ..headers['X-Token'] = d.token;
+      final res = await client.send(req).timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200) {
+        final body = await res.stream.bytesToString();
+        String msg = 'Download failed (${res.statusCode})';
+        try {
+          msg = jsonDecode(body)['error'] ?? msg;
+        } catch (_) {}
+        throw OpsException(msg);
+      }
+      final total = res.contentLength ?? 0;
+      var got = 0;
+      final sink = target.openWrite();
+      await for (final chunk in res.stream) {
+        sink.add(chunk);
+        got += chunk.length;
+        if (total > 0) onProgress?.call(got / total);
+      }
+      await sink.close();
+      return target;
+    } on SocketException {
+      throw OpsException('Lost connection to your PC during the download.');
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<String> uploadFile(String folder, String name, File file) async {
+    final d = active;
+    if (d == null) throw OpsException('No PC paired.');
+    final uri = Uri.parse('${d.baseUrl}/api/files/upload?dir=${Uri.encodeComponent(folder)}&name=${Uri.encodeComponent(name)}');
+    final req = http.StreamedRequest('POST', uri)
+      ..headers['X-Token'] = d.token
+      ..contentLength = await file.length();
+    final sending = http.Client().send(req);
+    await req.sink.addStream(file.openRead());
+    await req.sink.close();
+    final res = await sending.timeout(const Duration(minutes: 10));
+    final body = jsonDecode(await res.stream.bytesToString());
+    if (res.statusCode != 200) throw OpsException(body['error'] ?? 'Upload failed');
+    return body['message'] ?? 'Uploaded';
+  }
+
   Future<Map<String, dynamic>> media() async => Map<String, dynamic>.from(await _req('GET', '/api/media', timeout: const Duration(seconds: 6)));
 
   Future<Map<String, dynamic>> mediaAction(String action) async =>

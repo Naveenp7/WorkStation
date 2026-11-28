@@ -8,6 +8,8 @@ import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
 import '../../stores/ops_store.dart';
+import '../standby/standby_screen.dart';
+import 'files_screen.dart';
 import 'ops_tools.dart';
 import 'pair_screen.dart';
 
@@ -194,6 +196,7 @@ class _DashboardState extends State<_Dashboard> {
             ]),
           ),
         ),
+        HeaderButton(Ic.standby, tooltip: 'Standby', onTap: () => StandbyScreen.open(context)),
         HeaderButton(Ic.refresh, tooltip: 'Refresh', onTap: ops.refreshNow),
       ]),
     );
@@ -294,6 +297,23 @@ class _DashboardState extends State<_Dashboard> {
               ),
       ),
       const SectionHeader('Tools'),
+      AppCard(
+        onTap: () => _push(const FilesScreen()),
+        padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+        child: Row(children: [
+          Icon(Ic.folder, size: 24, color: AppColors.text),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Files', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5, color: AppColors.text)),
+              const SizedBox(height: 2),
+              Text('Browse ${ops.active!.name} and save files to your phone', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+            ]),
+          ),
+          Icon(Ic.chevron, size: 16, color: AppColors.faint),
+        ]),
+      ),
+      const SizedBox(height: 8),
       GridView.count(
         crossAxisCount: 4,
         shrinkWrap: true,

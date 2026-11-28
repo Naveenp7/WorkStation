@@ -16,6 +16,7 @@ import '../brain/brain_screen.dart';
 import '../brain/capture.dart';
 import '../settings/settings_screen.dart';
 import '../shell.dart';
+import '../standby/standby_screen.dart';
 import '../work/focus_screen.dart';
 import '../work/journal.dart';
 import '../work/task_editor.dart';
@@ -188,7 +189,10 @@ class _HomeScreenState extends State<HomeScreen> {
             PageHeader(
               '${greeting()}${name.isNotEmpty ? ', $name' : ''}',
               eyebrow: DateFormat('EEEE, d MMMM').format(now),
-              actions: [HeaderButton(Ic.settings, tooltip: 'Settings', onTap: () => _push(const SettingsScreen()))],
+              actions: [
+                HeaderButton(Ic.standby, tooltip: 'Standby', onTap: () => StandbyScreen.open(context)),
+                HeaderButton(Ic.settings, tooltip: 'Settings', onTap: () => _push(const SettingsScreen())),
+              ],
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
