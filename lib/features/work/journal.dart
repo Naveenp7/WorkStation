@@ -8,6 +8,7 @@ import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
+import '../../core/voice.dart';
 import '../../stores/work_store.dart';
 
 const moodLabels = ['Rough', 'Meh', 'Okay', 'Good', 'Great'];
@@ -243,7 +244,7 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SectionHeader(label),
-          TextField(controller: c, maxLines: null, minLines: lines, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(hintText: hint)),
+          TextField(controller: c, maxLines: null, minLines: lines, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(suffixIcon: MicButton(controller: c), hintText: hint)),
         ],
       );
 }

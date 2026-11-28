@@ -6,6 +6,7 @@ import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
+import '../../core/voice.dart';
 import '../../stores/ops_store.dart';
 
 class PairScreen extends StatefulWidget {
@@ -161,7 +162,7 @@ class _PairScreenState extends State<PairScreen> {
             decoration: const InputDecoration(labelText: 'Pairing code', hintText: 'ABCD-1234'),
           ),
           const SizedBox(height: 12),
-          TextField(controller: _name, decoration: const InputDecoration(labelText: 'Name · optional', hintText: 'Work PC')),
+          TextField(controller: _name, decoration: InputDecoration(suffixIcon: MicButton(controller: _name), labelText: 'Name · optional', hintText: 'Work PC')),
           const SizedBox(height: 22),
           FilledButton(
             onPressed: _connecting ? null : _connect,

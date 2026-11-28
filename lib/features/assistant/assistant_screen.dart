@@ -10,6 +10,7 @@ import '../../core/settings.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
+import '../../core/voice.dart';
 import '../../stores/chat_store.dart';
 import '../settings/settings_screen.dart';
 
@@ -230,6 +231,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                         ),
                       ),
                     ),
+                    Padding(padding: const EdgeInsets.only(bottom: 4), child: MicButton(controller: _c)),
                     Padding(
                       padding: const EdgeInsets.only(bottom: 6),
                       child: AnimatedScale(

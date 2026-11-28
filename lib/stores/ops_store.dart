@@ -368,6 +368,11 @@ class OpsStore extends ChangeNotifier {
     return r['message'] ?? 'Done';
   }
 
+  Future<Map<String, dynamic>> media() async => Map<String, dynamic>.from(await _req('GET', '/api/media', timeout: const Duration(seconds: 6)));
+
+  Future<Map<String, dynamic>> mediaAction(String action) async =>
+      Map<String, dynamic>.from(await _req('POST', '/api/media', body: {'action': action}, timeout: const Duration(seconds: 8)));
+
   Future<String> clipboard() async => (await _req('GET', '/api/clipboard'))['text'] ?? '';
 
   Future<Uint8List> screenshot() async =>

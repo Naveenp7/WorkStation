@@ -15,6 +15,7 @@ import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
+import '../../core/voice.dart';
 import '../../stores/brain_store.dart';
 import '../../stores/work_store.dart';
 import 'brain_common.dart';
@@ -271,7 +272,7 @@ class _BrainEditorScreenState extends State<BrainEditorScreen> {
             autofocus: widget.item == null && _type != 'link',
             textCapitalization: TextCapitalization.sentences,
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-            decoration: InputDecoration(hintText: _type == 'link' ? 'Title (auto-filled from page)' : 'Title · optional'),
+            decoration: InputDecoration(suffixIcon: MicButton(controller: _title), hintText: _type == 'link' ? 'Title (auto-filled from page)' : 'Title · optional'),
           ),
           const SizedBox(height: 12),
           if (isCode) ...[
@@ -291,7 +292,7 @@ class _BrainEditorScreenState extends State<BrainEditorScreen> {
                 enableSuggestions: !isCode,
                 textCapitalization: isCode ? TextCapitalization.none : TextCapitalization.sentences,
                 style: isCode ? mono(size: 13, color: Color(0xFFE2E8F0), height: 1.5) : TextStyle(height: 1.5),
-                decoration: InputDecoration(
+                decoration: InputDecoration(suffixIcon: MicButton(controller: _content), 
                   hintText: switch (_type) {
                     'code' => 'Paste code…',
                     'link' => 'Why are you saving this? (optional)',
@@ -304,7 +305,7 @@ class _BrainEditorScreenState extends State<BrainEditorScreen> {
               ),
             ),
           const SectionHeader('Organize'),
-          TextField(controller: _tags, decoration: const InputDecoration(labelText: 'Tags', hintText: 'flutter, auth, idea', prefixIcon: Icon(Ic.tag))),
+          TextField(controller: _tags, decoration: InputDecoration(suffixIcon: MicButton(controller: _tags), labelText: 'Tags', hintText: 'flutter, auth, idea', prefixIcon: Icon(Ic.tag))),
           const SizedBox(height: 12),
           Autocomplete<String>(
             initialValue: TextEditingValue(text: _collection.text),
@@ -458,7 +459,7 @@ class _VoiceRecorderScreenState extends State<VoiceRecorderScreen> {
               TextField(
                 controller: _title,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(hintText: 'Title · optional'),
+                decoration: InputDecoration(suffixIcon: MicButton(controller: _title), hintText: 'Title · optional'),
               ),
               const Spacer(),
               Text(_fmt(_elapsed), style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w800, letterSpacing: -2)),

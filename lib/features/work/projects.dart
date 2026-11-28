@@ -8,6 +8,7 @@ import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
+import '../../core/voice.dart';
 import '../../stores/brain_store.dart';
 import '../../stores/work_store.dart';
 import 'task_editor.dart';
@@ -325,9 +326,9 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
         children: [
-          TextField(controller: _name, autofocus: widget.project == null, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Name')),
+          TextField(controller: _name, autofocus: widget.project == null, textCapitalization: TextCapitalization.words, decoration: InputDecoration(suffixIcon: MicButton(controller: _name), labelText: 'Name')),
           const SizedBox(height: 12),
-          TextField(controller: _desc, maxLines: 3, minLines: 2, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Description')),
+          TextField(controller: _desc, maxLines: 3, minLines: 2, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(suffixIcon: MicButton(controller: _desc), labelText: 'Description')),
           const SizedBox(height: 12),
           TextField(controller: _link, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Repository or link')),
           const SectionHeader('Context for the assistant'),
@@ -335,7 +336,7 @@ class _ProjectEditorScreenState extends State<ProjectEditorScreen> {
             controller: _ctx,
             maxLines: 8,
             minLines: 4,
-            decoration: const InputDecoration(hintText: 'Tech stack, architecture, goals, conventions, decisions…'),
+            decoration: InputDecoration(suffixIcon: MicButton(controller: _ctx), hintText: 'Tech stack, architecture, goals, conventions, decisions…'),
           ),
           const SectionHeader('Color'),
           Wrap(spacing: 12, runSpacing: 12, children: [

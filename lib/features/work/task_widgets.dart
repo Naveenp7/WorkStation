@@ -7,6 +7,7 @@ import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
+import '../../core/voice.dart';
 import '../../stores/work_store.dart';
 import 'task_editor.dart';
 
@@ -204,6 +205,11 @@ class _QuickAddBarState extends State<QuickAddBar> {
   void initState() {
     super.initState();
     _focus.addListener(() => setState(() {}));
+    _c.addListener(() {
+      final v = _c.text;
+      final p = v.trim().isEmpty ? null : parseQuickTask(v);
+      if (mounted && (p?.title != _preview?.title || p?.due != _preview?.due || (v.isEmpty != (_preview == null)))) setState(() => _preview = p);
+    });
   }
 
   @override
@@ -243,16 +249,18 @@ class _QuickAddBarState extends State<QuickAddBar> {
           decoration: InputDecoration(
             hintText: widget.hint,
             prefixIcon: Icon(Ic.add, size: 20, color: AppColors.muted),
-            suffixIcon: _c.text.isEmpty
-                ? null
-                : Padding(
-                    padding: const EdgeInsets.all(6),
-                    child: IconButton.filled(
-                      style: IconButton.styleFrom(backgroundColor: AppColors.ink, foregroundColor: AppColors.onInk),
-                      icon: const Icon(Ic.send, size: 18),
-                      onPressed: _submit,
-                    ),
+            suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
+              MicButton(controller: _c),
+              if (_c.text.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 6, 6, 6),
+                  child: IconButton.filled(
+                    style: IconButton.styleFrom(backgroundColor: AppColors.ink, foregroundColor: AppColors.onInk),
+                    icon: const Icon(Ic.send, size: 18),
+                    onPressed: _submit,
                   ),
+                ),
+            ]),
           ),
         ),
         AnimatedSize(

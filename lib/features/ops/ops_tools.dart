@@ -14,6 +14,7 @@ import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
+import '../../core/voice.dart';
 import '../../stores/brain_store.dart';
 import '../../stores/ops_store.dart';
 
@@ -479,7 +480,7 @@ class _ServerEditorState extends State<_ServerEditor> {
       title: widget.server == null ? 'Add dev server' : 'Edit server',
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          TextField(controller: _name, decoration: const InputDecoration(labelText: 'Name', hintText: 'Web frontend')),
+          TextField(controller: _name, decoration: InputDecoration(suffixIcon: MicButton(controller: _name), labelText: 'Name', hintText: 'Web frontend')),
           const SizedBox(height: 10),
           TextField(
             controller: _cmd,
@@ -1133,7 +1134,7 @@ void showClipboardSheet(BuildContext context) {
     SheetScaffold(
       title: 'Clipboard sync',
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        TextField(controller: c, maxLines: 5, minLines: 3, decoration: const InputDecoration(hintText: 'Text to send to desktop clipboard')),
+        TextField(controller: c, maxLines: 5, minLines: 3, decoration: InputDecoration(suffixIcon: MicButton(controller: c), hintText: 'Text to send to your PC clipboard')),
         const SizedBox(height: 12),
         Row(children: [
           Expanded(
@@ -1194,6 +1195,7 @@ void showLaunchSheet(BuildContext context) {
           TextField(
             controller: c,
             decoration: InputDecoration(
+              suffixIcon: mode == 'notify' ? MicButton(controller: c) : null,
               hintText: switch (mode) {
                 'open_url' => 'https://github.com',
                 'open_app' => 'code  /  notepad  /  C:\\path\\app.exe',

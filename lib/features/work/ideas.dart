@@ -7,6 +7,7 @@ import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
+import '../../core/voice.dart';
 import '../../stores/work_store.dart';
 
 Map<String, (String, Color)> get ideaStatuses => {
@@ -224,11 +225,11 @@ class _IdeaEditorState extends State<_IdeaEditor> {
       title: widget.idea == null ? 'New idea' : 'Edit idea',
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          TextField(controller: _title, autofocus: true, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(hintText: 'The idea in one line')),
+          TextField(controller: _title, autofocus: true, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(suffixIcon: MicButton(controller: _title), hintText: 'The idea in one line')),
           const SizedBox(height: 10),
-          TextField(controller: _body, maxLines: 6, minLines: 3, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(hintText: 'Details — why, who it’s for')),
+          TextField(controller: _body, maxLines: 6, minLines: 3, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(suffixIcon: MicButton(controller: _body), hintText: 'Details — why, who it’s for')),
           const SizedBox(height: 10),
-          TextField(controller: _tags, decoration: const InputDecoration(hintText: 'Tags, comma separated')),
+          TextField(controller: _tags, decoration: InputDecoration(suffixIcon: MicButton(controller: _tags), hintText: 'Tags, comma separated')),
           const SizedBox(height: 10),
           ListGroup(children: [
             ListRow(

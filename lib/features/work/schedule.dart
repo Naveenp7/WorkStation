@@ -7,6 +7,7 @@ import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
+import '../../core/voice.dart';
 import '../../stores/work_store.dart';
 import 'task_editor.dart';
 import 'task_widgets.dart';
@@ -283,7 +284,7 @@ class _EventEditorState extends State<_EventEditor> {
               controller: _title,
               autofocus: widget.event == null,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(hintText: 'Deep work, stand-up, code review…')),
+              decoration: InputDecoration(suffixIcon: MicButton(controller: _title), hintText: 'Deep work, stand-up, code review…')),
           const SizedBox(height: 10),
           Row(children: [
             Expanded(child: _timeBox('Starts', _start, () => _pick(true))),
@@ -319,7 +320,7 @@ class _EventEditorState extends State<_EventEditor> {
             ),
           ]),
           const SizedBox(height: 10),
-          TextField(controller: _notes, maxLines: 3, minLines: 1, decoration: const InputDecoration(hintText: 'Notes')),
+          TextField(controller: _notes, maxLines: 3, minLines: 1, decoration: InputDecoration(suffixIcon: MicButton(controller: _notes), hintText: 'Notes')),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: () async {

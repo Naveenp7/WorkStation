@@ -7,9 +7,13 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-python -c "import psutil" 2>nul || (
+python -c "import psutil, PIL" 2>nul || (
   echo Installing required packages...
   python -m pip install --user -r requirements.txt
+)
+python -c "import winsdk" 2>nul || (
+  echo Installing optional music info support...
+  python -m pip install --user -r requirements-optional.txt >nul 2>nul
 )
 echo.
 echo If Windows Firewall asks, allow access on PRIVATE networks.

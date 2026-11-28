@@ -6,6 +6,7 @@ import '../../core/icons.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/voice.dart';
 import '../../stores/brain_store.dart';
 import 'brain_common.dart';
 import 'item_detail.dart';
@@ -170,7 +171,7 @@ class _AskBrainScreenState extends State<AskBrainScreen> {
                   maxLines: 4,
                   textCapitalization: TextCapitalization.sentences,
                   onSubmitted: (_) => _ask(),
-                  decoration: const InputDecoration(hintText: 'Ask about anything you’ve saved'),
+                  decoration: InputDecoration(suffixIcon: MicButton(controller: _c), hintText: 'Ask about anything you’ve saved'),
                 ),
               ),
               const SizedBox(width: 8),

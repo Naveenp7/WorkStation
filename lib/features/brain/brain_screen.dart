@@ -9,6 +9,7 @@ import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
+import '../../core/voice.dart';
 import '../../stores/brain_store.dart';
 import 'ask_brain.dart';
 import 'brain_common.dart';
@@ -29,6 +30,14 @@ class _BrainScreenState extends State<BrainScreen> {
   final _searchC = TextEditingController();
   String? _digest;
   bool _digestBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchC.addListener(() {
+      if (_searchC.text != _q) setState(() => _q = _searchC.text);
+    });
+  }
 
   @override
   void dispose() {
@@ -92,7 +101,7 @@ class _BrainScreenState extends State<BrainScreen> {
                       hintText: 'Search notes, transcripts, files…',
                       prefixIcon: Icon(Ic.search, size: 20, color: AppColors.muted),
                       suffixIcon: _q.isEmpty
-                          ? null
+                          ? MicButton(controller: _searchC)
                           : IconButton(
                               icon: Icon(Ic.close, size: 18, color: AppColors.muted),
                               onPressed: () => setState(() {

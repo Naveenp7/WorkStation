@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'icons.dart';
 import 'theme.dart';
+import 'voice.dart';
 
 // ───────────────────────── Surfaces ─────────────────────────
 
@@ -725,7 +726,7 @@ Future<String?> promptText(BuildContext context, String title,
           maxLines: maxLines,
           minLines: 1,
           textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(hintText: hint),
+          decoration: InputDecoration(suffixIcon: MicButton(controller: c), hintText: hint),
           onSubmitted: maxLines == 1 ? (v) => Navigator.pop(ctx, v) : null,
         ),
         const SizedBox(height: 14),

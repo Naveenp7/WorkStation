@@ -81,5 +81,7 @@
 		</dict>
 		<key>UIStatusBarHidden</key>
 		<false/>
-	</dict>
+		<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Dictate tasks, notes and messages instead of typing.</string>
+</dict>
 </plist>

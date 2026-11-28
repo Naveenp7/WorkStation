@@ -1,0 +1,2 @@
+# Shows the song that is playing on your PC in Standby mode
+winsdk>=1.0.0b10; sys_platform == 'win32'

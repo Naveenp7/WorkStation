@@ -14,6 +14,7 @@ import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
+import '../../core/voice.dart';
 import '../../stores/brain_store.dart';
 import '../../stores/work_store.dart';
 import 'brain_common.dart';
@@ -332,9 +333,9 @@ class _BrainItemScreenState extends State<BrainItemScreen> {
         title: 'Edit details',
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            TextField(controller: title, decoration: const InputDecoration(labelText: 'Title')),
+            TextField(controller: title, decoration: InputDecoration(suffixIcon: MicButton(controller: title), labelText: 'Title')),
             const SizedBox(height: 10),
-            TextField(controller: note, maxLines: 4, minLines: 2, decoration: const InputDecoration(labelText: 'Note')),
+            TextField(controller: note, maxLines: 4, minLines: 2, decoration: InputDecoration(suffixIcon: MicButton(controller: note), labelText: 'Note')),
             const SizedBox(height: 10),
             TextField(controller: col, decoration: const InputDecoration(labelText: 'Collection')),
             const SizedBox(height: 16),

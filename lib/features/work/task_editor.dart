@@ -8,6 +8,7 @@ import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
+import '../../core/voice.dart';
 import '../../stores/work_store.dart';
 import 'focus_screen.dart';
 
@@ -195,7 +196,7 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => FocusScope.of(context).unfocus(),
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: -0.6, color: AppColors.text),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(suffixIcon: MicButton(controller: _title), 
               hintText: 'What needs doing?',
               filled: false,
               border: InputBorder.none,
@@ -210,7 +211,7 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
             minLines: 2,
             textCapitalization: TextCapitalization.sentences,
             style: TextStyle(color: AppColors.muted, fontSize: 15, height: 1.5),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(suffixIcon: MicButton(controller: _notes), 
               hintText: 'Add notes',
               filled: false,
               border: InputBorder.none,
@@ -332,7 +333,7 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
                 Expanded(
                   child: TextField(
                     controller: _tags,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(suffixIcon: MicButton(controller: _tags), 
                       hintText: 'Tags — bug, backend',
                       filled: false,
                       border: InputBorder.none,
@@ -389,7 +390,7 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
                     child: TextField(
                       controller: _subC,
                       textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(suffixIcon: MicButton(controller: _subC), 
                         hintText: 'Add a step',
                         filled: false,
                         border: InputBorder.none,

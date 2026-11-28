@@ -6,6 +6,7 @@ import '../core/icons.dart';
 import '../core/notifications.dart';
 import '../core/settings.dart';
 import '../core/theme.dart';
+import '../core/voice.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -56,7 +57,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             TextField(
               controller: _name,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Your name'),
+              decoration: InputDecoration(suffixIcon: MicButton(controller: _name), labelText: 'Your name'),
             ),
             const SizedBox(height: 12),
             TextField(

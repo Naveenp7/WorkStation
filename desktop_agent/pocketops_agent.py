@@ -49,7 +49,13 @@ try:
 except Exception:  # pragma: no cover
     ImageGrab = None
 
-VERSION = "1.0.0"
+try:  # optional: lets PocketOps show what is playing (pip install winsdk)
+    import asyncio
+    from winsdk.windows.media.control import         GlobalSystemMediaTransportControlsSessionManager as _MediaManager
+except Exception:  # pragma: no cover
+    _MediaManager = None
+
+VERSION = "1.1.0"
 IS_WIN = os.name == "nt"
 DISCOVERY_PORT = 47801
 CREATE_NO_WINDOW = 0x08000000 if IS_WIN else 0
@@ -559,6 +565,45 @@ def screenshot_png():
     return buf.getvalue()
 
 
+
+# ───────────────────────────── media ─────────────────────────────
+
+MEDIA_KEYS = {"play_pause": 0xB3, "next": 0xB0, "previous": 0xB1, "stop": 0xB2,
+              "volume_up": 0xAF, "volume_down": 0xAE, "mute": 0xAD}
+
+
+def media_key(action):
+    vk = MEDIA_KEYS.get(action)
+    if vk is None:
+        raise ValueError(f"Unknown media action: {action}")
+    if not IS_WIN:
+        raise RuntimeError("Media keys are only supported on Windows")
+    import ctypes
+    user32 = ctypes.windll.user32
+    user32.keybd_event(vk, 0, 0, 0)
+    user32.keybd_event(vk, 0, 2, 0)  # KEYEVENTF_KEYUP
+
+
+def now_playing():
+    if _MediaManager is None:
+        return {"available": False}
+
+    async def _read():
+        mgr = await _MediaManager.request_async()
+        s = mgr.get_current_session()
+        if s is None:
+            return {"available": True, "playing": False, "title": "", "artist": "", "app": ""}
+        props = await s.try_get_media_properties_async()
+        info = s.get_playback_info()
+        app = (s.source_app_user_model_id or "").split("!")[-1].replace(".exe", "")
+        return {"available": True, "playing": int(info.playback_status) == 4,
+                "title": props.title or "", "artist": props.artist or "", "album": props.album_title or "", "app": app}
+
+    try:
+        return asyncio.run(_read())
+    except Exception as e:
+        return {"available": True, "playing": False, "title": "", "artist": "", "app": "", "error": str(e)[:120]}
+
 # ───────────────────────────── HTTP API ─────────────────────────────
 
 class Handler(BaseHTTPRequestHandler):
@@ -725,6 +770,13 @@ class Handler(BaseHTTPRequestHandler):
                 b = self._body()
                 msg = do_action(b.get("action"), b.get("value"))
                 return self._send(200, {"ok": True, "message": msg})
+            if path == "/api/media" and method == "GET":
+                return self._send(200, now_playing())
+            if path == "/api/media" and method == "POST":
+                b = self._body()
+                media_key(b.get("action"))
+                time.sleep(0.25)
+                return self._send(200, {"ok": True, **now_playing()})
             if path == "/api/clipboard" and method == "GET":
                 return self._send(200, {"text": get_clipboard()})
             if path == "/api/screenshot" and method == "GET":
@@ -787,6 +839,7 @@ def main():
         print(f"  Address      : {ip['ip']}:{args.port}   ({ip['iface']})")
     print(f"  Pairing code : {tok[:4]}-{tok[4:]}")
     print(f"  Screenshots  : {'enabled' if ImageGrab else 'disabled (pip install pillow)'}")
+    print(f"  Now playing  : {'enabled' if _MediaManager else 'controls only (pip install winsdk for track info)'}")
     print("-" * 56)
     print("  Open the app > Ops > Add desktop, then tap 'Scan network'")
     print("  or type the address above and the pairing code.")
