@@ -41,7 +41,7 @@ class _ScheduleTabState extends State<ScheduleTab> {
           const SizedBox(width: 4),
           Text(DateFormat('MMMM y').format(_day), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: AppColors.text, letterSpacing: -0.3)),
           const Spacer(),
-          IconButton(icon: const Icon(PhosphorCaretLeft.icon, size: 18), onPressed: () => setState(() => _day = _day.subtract(const Duration(days: 7)))),
+          IconButton(icon: const Icon(Ic.chevronLeft, size: 18), onPressed: () => setState(() => _day = _day.subtract(const Duration(days: 7)))),
           TextButton(onPressed: () => setState(() => _day = today), child: const Text('Today')),
           IconButton(icon: const Icon(Ic.chevron, size: 18), onPressed: () => setState(() => _day = _day.add(const Duration(days: 7)))),
         ]),
@@ -129,11 +129,6 @@ class _ScheduleTabState extends State<ScheduleTab> {
       ),
     );
   }
-}
-
-/// Small helper so the left-caret icon lives with the others.
-class PhosphorCaretLeft {
-  static const icon = Ic.back;
 }
 
 class _EventRow extends StatelessWidget {

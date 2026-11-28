@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/gemini.dart';
+import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
@@ -61,7 +62,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final hasMood = moods.any((m) => m != null);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Insights')),
+      appBar: AppBar(title: Text('Insights')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
         children: [
@@ -74,7 +75,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
             selected: {_days},
             onSelectionChanged: (s) => setState(() => _days = s.first),
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: 14),
           GridView.count(
             crossAxisCount: 2,
             shrinkWrap: true,
@@ -83,21 +84,21 @@ class _InsightsScreenState extends State<InsightsScreen> {
             crossAxisSpacing: 10,
             childAspectRatio: 1.45,
             children: [
-              StatTile(label: 'Tasks completed', value: '$totalDone', icon: Icons.check_circle_rounded, color: AppColors.success,
+              StatTile(label: 'Tasks completed', value: '$totalDone', icon: Ic.task, color: AppColors.success,
                   sub: '${(totalDone / _days).toStringAsFixed(1)}/day'),
-              StatTile(label: 'Focus time', value: fmtMinutes(totalFocus), icon: Icons.timer_rounded, color: AppColors.primary,
+              StatTile(label: 'Focus time', value: fmtMinutes(totalFocus), icon: Ic.focus, color: AppColors.ink,
                   sub: '${fmtMinutes(totalFocus ~/ _days)}/day'),
-              StatTile(label: 'Tasks created', value: '$created', icon: Icons.add_task_rounded, color: AppColors.info,
+              StatTile(label: 'Tasks created', value: '$created', icon: Ic.add, color: AppColors.info,
                   sub: created == 0 ? null : 'completion ${(totalDone / created * 100).clamp(0, 999).round()}%'),
-              StatTile(label: 'Streak', value: '${work.streak} days', icon: Icons.local_fire_department_rounded, color: AppColors.warning,
+              StatTile(label: 'Streak', value: '${work.streak} days', icon: Ic.streak, color: AppColors.warning,
                   sub: '${work.overdueTasks.length} overdue now'),
             ],
           ),
           if (hasKey) ...[
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
             AiButton(
-              label: 'AI weekly review',
-              icon: Icons.psychology_alt_rounded,
+              label: 'Weekly review',
+              icon: Ic.summary,
               loading: _busy,
               onPressed: () async {
                 setState(() => _busy = true);
@@ -113,13 +114,13 @@ class _InsightsScreenState extends State<InsightsScreen> {
             ),
           ],
           if (_review != null) ...[
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             AiResultCard(title: 'Weekly review', text: _review!, onClose: () => setState(() => _review = null)),
           ],
           const SectionHeader('Completed per day'),
           _ChartCard(child: _bars(days, done.map((e) => e.toDouble()).toList(), AppColors.success)),
           const SectionHeader('Focus minutes per day'),
-          _ChartCard(child: _bars(days, focus.map((e) => e.toDouble()).toList(), AppColors.primary)),
+          _ChartCard(child: _bars(days, focus.map((e) => e.toDouble()).toList(), AppColors.ink)),
           if (hasMood) ...[
             const SectionHeader('Mood & energy'),
             _ChartCard(
@@ -141,8 +142,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     ],
                   )),
                 ),
-                const SizedBox(height: 8),
-                const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                SizedBox(height: 8),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Icon(Icons.circle, size: 10, color: AppColors.pink),
                   SizedBox(width: 4),
                   Text('Mood', style: TextStyle(fontSize: 12)),
@@ -172,7 +173,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                         showTitles: true,
                         reservedSize: 20,
                         getTitlesWidget: (v, m) => v.toInt() % 6 == 0
-                            ? Padding(padding: const EdgeInsets.only(top: 4), child: Text('${v.toInt()}h', style: const TextStyle(fontSize: 10, color: AppColors.muted)))
+                            ? Padding(padding: const EdgeInsets.only(top: 4), child: Text('${v.toInt()}h', style: TextStyle(fontSize: 10, color: AppColors.muted)))
                             : const SizedBox.shrink(),
                       ),
                     ),
@@ -183,7 +184,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                         BarChartRodData(
                           toY: hours[h].toDouble(),
                           width: 7,
-                          color: h == peak ? AppColors.violet : AppColors.violet.withValues(alpha: 0.35),
+                          color: h == peak ? AppColors.accent : AppColors.accent.withValues(alpha: 0.35),
                           borderRadius: BorderRadius.circular(3),
                         ),
                       ]),
@@ -197,8 +198,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 for (var i = 0; i < 7; i++)
                   Expanded(
                     child: Column(children: [
-                      Text('${weekday[i]}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 4),
+                      Text('${weekday[i]}', style: TextStyle(fontWeight: FontWeight.w700)),
+                      SizedBox(height: 4),
                       Container(
                         height: 60,
                         alignment: Alignment.bottomCenter,
@@ -208,12 +209,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
                               : (weekday[i] / weekday.reduce((a, b) => a > b ? a : b)).clamp(0.04, 1.0),
                           child: Container(
                             width: 18,
-                            decoration: BoxDecoration(color: AppColors.info, borderRadius: BorderRadius.circular(5)),
+                            decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(5)),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i], style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                      SizedBox(height: 4),
+                      Text(const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i], style: TextStyle(fontSize: 12, color: AppColors.muted)),
                     ]),
                   ),
               ]),
@@ -227,16 +228,16 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 5),
                     child: Row(children: [
-                      SizedBox(width: 90, child: Text('#${t.key}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
-                      Expanded(child: UsageBar(t.value / topTags.first.value, color: AppColors.violet, height: 8)),
-                      SizedBox(width: 32, child: Text('${t.value}', textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w600))),
+                      SizedBox(width: 90, child: Text('#${t.key}', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13))),
+                      Expanded(child: UsageBar(t.value / topTags.first.value, color: AppColors.accent, height: 8)),
+                      SizedBox(width: 32, child: Text('${t.value}', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w600))),
                     ]),
                   ),
               ]),
             ),
           ],
           if (totalDone == 0 && totalFocus == 0)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 24),
               child: Text('Complete tasks and run focus sessions — your insights will build up here.',
                   textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
@@ -265,10 +266,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
         borderData: FlBorderData(show: false),
         barTouchData: BarTouchData(
           touchTooltipData: BarTouchTooltipData(
-            getTooltipColor: (_) => AppColors.text,
+            getTooltipColor: (_) => AppColors.ink,
             getTooltipItem: (g, gi, rod, ri) => BarTooltipItem(
               '${DateFormat('d MMM').format(days[g.x])}\n${rod.toY.toInt()}',
-              const TextStyle(color: Colors.white, fontSize: 12),
+              TextStyle(color: AppColors.onInk, fontSize: 12),
             ),
           ),
         ),
@@ -287,7 +288,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 return Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(days.length <= 7 ? DateFormat('E').format(days[i]).substring(0, 2) : '${days[i].day}',
-                      style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                      style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
                 );
               },
             ),

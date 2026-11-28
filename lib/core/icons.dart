@@ -26,6 +26,7 @@ class Ic {
   static const IconData back = PhosphorIconsRegular.arrowLeft;
   static const IconData chevron = PhosphorIconsRegular.caretRight;
   static const IconData chevronDown = PhosphorIconsRegular.caretDown;
+  static const IconData chevronLeft = PhosphorIconsRegular.caretLeft;
   static const IconData more = PhosphorIconsRegular.dotsThree;
   static const IconData edit = PhosphorIconsRegular.pencilSimple;
   static const IconData trash = PhosphorIconsRegular.trash;
