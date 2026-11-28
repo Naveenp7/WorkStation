@@ -1,33 +1,25 @@
-# PocketOps Desktop Agent
+# PocketOps — PC helper for Workstation
 
-Small Python server that lets the Workstation app monitor and control this PC over your local Wi-Fi.
+This small folder lets the **Workstation** phone app see and control your Windows PC over your home Wi-Fi.
 
-## Setup (Windows)
+## Setup (2 minutes)
 
-1. Install **Python 3.9+** from https://www.python.org/downloads/ (tick *Add Python to PATH*).
-2. Double-click **`start_agent.bat`**. The first run installs `psutil` and `pillow`.
-3. When Windows Firewall asks, allow access on **Private networks**.
-4. The window shows the PC address (e.g. `192.168.1.20:47800`) and an 8-character **pairing code**.
-5. In the app: **Ops → Add desktop → Scan**, pick your PC, enter the code, **Connect**.
+1. Install **Python 3** from [python.org/downloads](https://www.python.org/downloads/) — tick **“Add Python to PATH”**.
+2. Double-click **`start_agent.bat`**.
+3. If Windows Firewall asks, click **Allow** for **Private networks**.
+4. In the app: **PC → Find my PC** → tap your PC → type the **pairing code** shown in the window.
 
-Keep the window open while you want to monitor the PC. To start it with Windows, put a shortcut to `start_agent.bat` in `shell:startup`.
+Keep the window open while you use the PC features.
+**Start with Windows:** `Win + R` → `shell:startup` → put a shortcut to `start_agent.bat` there.
 
-## Options
+## Good to know
 
-```powershell
-python pocketops_agent.py --port 47800 --name "Work PC"
-python pocketops_agent.py --reset-token     # new pairing code (re-pair the phone)
-```
+| | |
+|---|---|
+| New pairing code | `start_agent.bat --reset-token` |
+| Different name or port | `start_agent.bat --name "Work PC" --port 47800` |
+| Settings file | `%APPDATA%\PocketOps\config.json` |
+| Ports used | TCP `47800` (app), UDP `47801` (“Find my PC”) |
+| Song names in Standby | installed automatically (`winsdk`), optional |
 
-Config (pairing code + managed dev servers) lives in `%APPDATA%\PocketOps\config.json`. Set `POCKETOPS_HOME` to use another folder.
-
-## What it exposes
-
-- HTTP API on TCP **47800** (every call needs the pairing code in the `X-Token` header).
-- UDP **47801** for "Scan network" discovery (it only replies with the PC name and port).
-
-GPU usage comes from `nvidia-smi` on NVIDIA cards and from Windows performance counters for other GPUs. Screenshots need Pillow.
-
-## Security notes
-
-Anyone on your network who has the pairing code can run commands on this PC, the same as you can from the app. Use it on trusted home or office Wi-Fi only, don't forward the ports to the internet, and run `--reset-token` if the code leaks. Actions like shutdown, ending processes, and assistant-run commands always ask for confirmation in the app.
+🔐 Anyone with your pairing code on your network can control this PC. Use trusted Wi-Fi only and never forward these ports to the internet.

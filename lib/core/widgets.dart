@@ -397,7 +397,7 @@ class EmptyState extends StatelessWidget {
     if (t.contains('no match') || t.contains('nothing found') || t.contains('couldn') || t.contains('can’t') || t.contains('rejected')) return Mood.sad;
     if (t.contains('nothing due') || t.contains('clear') || t.contains('have a date') || t.contains('empty')) return Mood.happy;
     if (t.contains('nothing planned') || t.contains('no tasks here')) return Mood.sleeping;
-    return Mood.wave;
+    return Mood.idle;
   }
 
   @override

@@ -652,7 +652,7 @@ class _PcPage extends StatelessWidget {
     ];
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(36, 24, 36, 36),
+        padding: const EdgeInsets.fromLTRB(36, 24, 36, 64),
         child: Column(children: [
           Row(children: [
             Container(width: 8, height: 8, decoration: BoxDecoration(color: ops.online ? AppColors.success : AppColors.danger, shape: BoxShape.circle)),

@@ -414,13 +414,19 @@ class OpsStore extends ChangeNotifier {
     final req = http.StreamedRequest('POST', uri)
       ..headers['X-Token'] = d.token
       ..contentLength = await file.length();
-    final sending = http.Client().send(req);
-    await req.sink.addStream(file.openRead());
-    await req.sink.close();
-    final res = await sending.timeout(const Duration(minutes: 10));
-    final body = jsonDecode(await res.stream.bytesToString());
-    if (res.statusCode != 200) throw OpsException(body['error'] ?? 'Upload failed');
-    return body['message'] ?? 'Uploaded';
+    try {
+      final sending = http.Client().send(req);
+      await req.sink.addStream(file.openRead());
+      await req.sink.close();
+      final res = await sending.timeout(const Duration(minutes: 10));
+      final body = jsonDecode(await res.stream.bytesToString());
+      if (res.statusCode != 200) throw OpsException(body['error'] ?? 'Upload failed');
+      return body['message'] ?? 'Sent to your PC';
+    } on OpsException {
+      rethrow;
+    } catch (_) {
+      throw OpsException('Couldn’t send the file. Windows may not allow saving in this folder — try Downloads or Desktop.');
+    }
   }
 
   Future<Map<String, dynamic>> media() async => Map<String, dynamic>.from(await _req('GET', '/api/media', timeout: const Duration(seconds: 6)));

@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:convert';
+import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -28,6 +30,7 @@ class FilesScreen extends StatefulWidget {
 class _FilesScreenState extends State<FilesScreen> {
   String _path = '';
   String? _parent;
+  bool _writable = false;
   List<Map<String, dynamic>> _entries = [];
   List<Map<String, dynamic>> _places = [];
   bool _loading = true;
@@ -59,6 +62,7 @@ class _FilesScreenState extends State<FilesScreen> {
       setState(() {
         _path = r['path'] ?? '';
         _parent = r['parent'];
+        _writable = r['writable'] == true;
         _entries = List<Map<String, dynamic>>.from(r['entries'] ?? []);
         if (r['places'] != null) _places = List<Map<String, dynamic>>.from(r['places']);
         _filter = '';
@@ -99,12 +103,46 @@ class _FilesScreenState extends State<FilesScreen> {
     return parts;
   }
 
-  Future<File?> _download(Map<String, dynamic> e) async {
-    final ops = context.read<OpsStore>();
-    final progress = ValueNotifier<double>(0);
+  /// Downloads a PC file into the app cache (re-used if already there).
+  Future<File> _fetch(Map<String, dynamic> e, {void Function(double)? onProgress}) async {
     final dir = await getTemporaryDirectory();
-    final target = File(p.join(dir.path, 'pc_files', e['name'] as String));
+    final key = (e['path'] as String).hashCode.toUnsigned(32).toRadixString(16);
+    final target = File(p.join(dir.path, 'pc_files', key, e['name'] as String));
+    if (await target.exists() && await target.length() == ((e['size'] ?? -1) as num)) return target;
     await target.parent.create(recursive: true);
+    if (!mounted) throw OpsException('Closed');
+    return context.read<OpsStore>().downloadFile(e['path'], target, onProgress: onProgress);
+  }
+
+  static const _imageExt = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp'];
+  static const _textExt = ['.txt', '.md', '.log', '.json', '.csv', '.yaml', '.yml', '.xml', '.ini', '.cfg', '.toml', '.env', '.dart', '.py', '.js', '.ts', '.tsx',
+    '.jsx', '.java', '.kt', '.cs', '.cpp', '.c', '.h', '.go', '.rs', '.rb', '.php', '.html', '.css', '.scss', '.sql', '.sh', '.ps1', '.bat', '.gradle', '.properties'];
+  bool _isImage(Map e) => _imageExt.contains(p.extension(e['name'] as String).toLowerCase());
+  bool _isText(Map e) => _textExt.contains(p.extension(e['name'] as String).toLowerCase()) && ((e['size'] ?? 0) as num) < 2 * 1024 * 1024;
+
+  void _preview(Map<String, dynamic> e) {
+    if (_isImage(e)) {
+      final images = _visible.where((x) => x['is_dir'] != true && _isImage(x)).toList();
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => _ImageViewer(
+            images: images,
+            initial: max(0, images.indexWhere((x) => x['path'] == e['path'])),
+            fetch: _fetch,
+            onMore: _fileSheet,
+          ),
+        ),
+      );
+    } else if (_isText(e)) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => _TextViewer(entry: e, fetch: _fetch, onMore: _fileSheet)));
+    } else {
+      _fileSheet(e);
+    }
+  }
+
+  Future<File?> _download(Map<String, dynamic> e) async {
+    final progress = ValueNotifier<double>(0);
     if (!mounted) return null;
     showDialog(
       context: context,
@@ -125,8 +163,7 @@ class _FilesScreenState extends State<FilesScreen> {
       ),
     );
     try {
-      final f = await ops.downloadFile(e['path'], target, onProgress: (v) => progress.value = v);
-      return f;
+      return await _fetch(e, onProgress: (v) => progress.value = v);
     } on OpsException catch (err) {
       if (mounted) toast(context, err.message, error: true);
       return null;
@@ -202,6 +239,11 @@ class _FilesScreenState extends State<FilesScreen> {
               style: TextStyle(color: AppColors.muted, fontSize: 13)),
           const SizedBox(height: 14),
           ListGroup(children: [
+            if (_isImage(e) || _isText(e))
+              ListRow(icon: Ic.eye, title: 'Preview', onTap: () {
+                Navigator.pop(context);
+                _preview(e);
+              }),
             ListRow(icon: Ic.download, title: 'Save to phone', subtitle: big ? 'Large file — opens the share sheet' : 'Choose where to save it', onTap: () {
               Navigator.pop(context);
               _saveToPhone(e);
@@ -277,7 +319,7 @@ class _FilesScreenState extends State<FilesScreen> {
             const SizedBox(width: 4),
           ],
         ),
-        floatingActionButton: atRoot
+        floatingActionButton: atRoot || !_writable
             ? null
             : FloatingActionButton.extended(
                 heroTag: 'files-fab',
@@ -375,7 +417,8 @@ class _FilesScreenState extends State<FilesScreen> {
       sub = '${fmtBytes(e['size'] ?? 0)}${e['modified'] != null ? ' · ${timeAgo(DateTime.fromMillisecondsSinceEpoch(e['modified']))}' : ''}';
     }
     return InkWell(
-      onTap: () => isDir ? _open(e['path']) : _fileSheet(e),
+      onTap: () => isDir ? _open(e['path']) : _preview(e),
+      onLongPress: isDir ? null : () => _fileSheet(e),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
         child: Row(children: [
@@ -392,7 +435,10 @@ class _FilesScreenState extends State<FilesScreen> {
               ],
             ]),
           ),
-          if (isDir) Icon(Ic.chevron, size: 15, color: AppColors.faint) else Icon(Ic.more, size: 18, color: AppColors.faint),
+          if (isDir)
+            Icon(Ic.chevron, size: 15, color: AppColors.faint)
+          else
+            IconButton(visualDensity: VisualDensity.compact, onPressed: () => _fileSheet(e), icon: Icon(Ic.more, size: 18, color: AppColors.muted)),
         ]),
       ),
     );
@@ -418,4 +464,197 @@ class _Crumb extends StatelessWidget {
           ),
         ),
       );
+}
+
+
+// ───────────────────────── Previews ─────────────────────────
+
+typedef _Fetch = Future<File> Function(Map<String, dynamic> e, {void Function(double)? onProgress});
+
+class _ImageViewer extends StatefulWidget {
+  final List<Map<String, dynamic>> images;
+  final int initial;
+  final _Fetch fetch;
+  final void Function(Map<String, dynamic>) onMore;
+  const _ImageViewer({required this.images, required this.initial, required this.fetch, required this.onMore});
+  @override
+  State<_ImageViewer> createState() => _ImageViewerState();
+}
+
+class _ImageViewerState extends State<_ImageViewer> {
+  late final PageController _pc = PageController(initialPage: widget.initial);
+  late int _i = widget.initial;
+  bool _chrome = true;
+
+  @override
+  void dispose() {
+    _pc.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = widget.images[_i];
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        extendBodyBehindAppBar: true,
+        appBar: PreferredSize(
+          preferredSize: const Size.fromHeight(kToolbarHeight),
+          child: AnimatedOpacity(
+            opacity: _chrome ? 1 : 0,
+            duration: const Duration(milliseconds: 200),
+            child: AppBar(
+              backgroundColor: Colors.black.withValues(alpha: 0.35),
+              foregroundColor: Colors.white,
+              iconTheme: const IconThemeData(color: Colors.white),
+              title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(e['name'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+                Text('${_i + 1} of ${widget.images.length} · ${fmtBytes(e['size'] ?? 0)}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+              actions: [
+                IconButton(icon: const Icon(Ic.more, color: Colors.white), onPressed: () => widget.onMore(e)),
+              ],
+            ),
+          ),
+        ),
+        body: GestureDetector(
+          onTap: () => setState(() => _chrome = !_chrome),
+          child: PageView.builder(
+            controller: _pc,
+            itemCount: widget.images.length,
+            onPageChanged: (i) => setState(() => _i = i),
+            itemBuilder: (_, i) => _ImagePage(entry: widget.images[i], fetch: widget.fetch),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ImagePage extends StatefulWidget {
+  final Map<String, dynamic> entry;
+  final _Fetch fetch;
+  const _ImagePage({required this.entry, required this.fetch});
+  @override
+  State<_ImagePage> createState() => _ImagePageState();
+}
+
+class _ImagePageState extends State<_ImagePage> {
+  final _progress = ValueNotifier<double>(0);
+  late final Future<File> _file = widget.fetch(widget.entry, onProgress: (v) => _progress.value = v);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<File>(
+        future: _file,
+        builder: (_, snap) {
+          if (snap.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Text('Couldn’t load this image.\n${snap.error}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+              ),
+            );
+          }
+          if (!snap.hasData) {
+            return Center(
+              child: ValueListenableBuilder<double>(
+                valueListenable: _progress,
+                builder: (_, v, _) => Column(mainAxisSize: MainAxisSize.min, children: [
+                  SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: CircularProgressIndicator(value: v == 0 ? null : v, strokeWidth: 2.5, color: Colors.white, backgroundColor: Colors.white12),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(v == 0 ? 'Loading from PC…' : '${(v * 100).round()}%', style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                ]),
+              ),
+            );
+          }
+          return InteractiveViewer(
+            maxScale: 8,
+            child: Center(
+              child: Image.file(
+                snap.data!,
+                fit: BoxFit.contain,
+                frameBuilder: (_, child, frame, sync) => AnimatedOpacity(
+                  opacity: frame == null && !sync ? 0 : 1,
+                  duration: const Duration(milliseconds: 250),
+                  child: child,
+                ),
+                errorBuilder: (_, _, _) => const Center(child: Text('This image format can’t be shown', style: TextStyle(color: Colors.white70))),
+              ),
+            ),
+          );
+        },
+      );
+}
+
+class _TextViewer extends StatefulWidget {
+  final Map<String, dynamic> entry;
+  final _Fetch fetch;
+  final void Function(Map<String, dynamic>) onMore;
+  const _TextViewer({required this.entry, required this.fetch, required this.onMore});
+  @override
+  State<_TextViewer> createState() => _TextViewerState();
+}
+
+class _TextViewerState extends State<_TextViewer> {
+  late final Future<String> _text = widget.fetch(widget.entry).then((f) async {
+    final bytes = await f.readAsBytes();
+    final cut = bytes.length > 1024 * 1024 ? bytes.sublist(0, 1024 * 1024) : bytes;
+    return const Utf8Decoder(allowMalformed: true).convert(cut);
+  });
+  bool _wrap = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = widget.entry['name'] as String;
+    final isMd = name.toLowerCase().endsWith('.md');
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(name, overflow: TextOverflow.ellipsis),
+        actions: [
+          if (!isMd)
+            IconButton(
+              tooltip: _wrap ? 'Don’t wrap lines' : 'Wrap lines',
+              icon: Icon(_wrap ? Ic.code : Ic.extract, size: 20),
+              onPressed: () => setState(() => _wrap = !_wrap),
+            ),
+          IconButton(
+            icon: const Icon(Ic.copy, size: 20),
+            onPressed: () async {
+              final t = await _text;
+              Clipboard.setData(ClipboardData(text: t));
+              if (context.mounted) toast(context, 'Copied');
+            },
+          ),
+          IconButton(icon: const Icon(Ic.more, size: 20), onPressed: () => widget.onMore(widget.entry)),
+        ],
+      ),
+      body: FutureBuilder<String>(
+        future: _text,
+        builder: (_, snap) {
+          if (snap.hasError) return EmptyState(icon: Ic.warning, title: 'Couldn’t open this file', message: '${snap.error}');
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+          if (isMd) {
+            return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [MarkdownView(snap.data!)]);
+          }
+          final text = SelectableText(snap.data!, style: mono(size: 12.5, height: 1.55));
+          return Container(
+            margin: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+            decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
+            child: _wrap
+                ? ListView(padding: const EdgeInsets.all(16), children: [text])
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: text),
+                  ),
+          );
+        },
+      ),
+    );
+  }
 }

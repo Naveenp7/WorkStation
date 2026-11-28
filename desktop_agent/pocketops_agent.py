@@ -650,7 +650,16 @@ def list_dir(path):
     parent = os.path.dirname(path)
     if parent == path:
         parent = ""
-    return {"path": path, "parent": parent, "entries": entries[:3000], "truncated": len(entries) > 3000}
+    writable = False
+    try:
+        probe = os.path.join(path, f".pocketops-{uuid.uuid4().hex[:6]}")
+        with open(probe, "wb"):
+            pass
+        os.remove(probe)
+        writable = True
+    except Exception:
+        writable = False
+    return {"path": path, "parent": parent, "entries": entries[:3000], "truncated": len(entries) > 3000, "writable": writable}
 
 
 def unique_path(folder, name):
