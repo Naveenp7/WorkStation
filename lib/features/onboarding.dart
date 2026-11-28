@@ -35,11 +35,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
           children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(gradient: AppColors.aiGradient, borderRadius: BorderRadius.circular(20)),
-              child: const Icon(Icons.auto_awesome, color: Colors.white, size: 32),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(gradient: AppColors.aiGradient, borderRadius: BorderRadius.circular(20)),
+                child: const Icon(Icons.auto_awesome, color: Colors.white, size: 32),
+              ),
             ),
             const SizedBox(height: 24),
             const Text('Your Personal\nAI Workstation',
