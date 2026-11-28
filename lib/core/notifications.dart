@@ -60,8 +60,16 @@ class Notifier {
         iOS: const DarwinNotificationDetails(),
       );
 
-  /// Stable int id derived from a string id.
-  static int idFor(String key) => key.hashCode & 0x7fffffff;
+  /// Stable int id derived from a string id (FNV-1a, identical across app
+  /// restarts — String.hashCode is not).
+  static int idFor(String key) {
+    var h = 0x811c9dc5;
+    for (final c in key.codeUnits) {
+      h ^= c;
+      h = (h * 0x01000193) & 0xffffffff;
+    }
+    return h & 0x7fffffff;
+  }
 
   Future<void> schedule(String key, String title, String body, DateTime when) async {
     if (!_ready) return;
