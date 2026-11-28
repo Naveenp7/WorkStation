@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/icons.dart';
+import '../../core/mascot.dart';
 import '../../core/models.dart';
 import '../../core/settings.dart';
 import '../../core/theme.dart';
@@ -337,8 +338,10 @@ class _TypingState extends State<_Typing> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 18, left: 2),
+        padding: const EdgeInsets.only(bottom: 18, left: 0),
         child: Row(children: [
+          const Mascot(mood: Mood.thinking, size: 44),
+          const SizedBox(width: 6),
           AnimatedBuilder(
             animation: _c,
             builder: (_, _) => Row(children: [

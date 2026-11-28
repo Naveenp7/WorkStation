@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
@@ -26,7 +27,7 @@ class Notifier {
         tz.setLocalLocation(tz.UTC);
       }
       const settings = InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings('ic_stat_workstation'),
         iOS: DarwinInitializationSettings(),
       );
       await _plugin.initialize(settings: settings);
@@ -70,7 +71,7 @@ class Notifier {
   NotificationDetails _details(String channel, String name, {Importance importance = Importance.high}) =>
       NotificationDetails(
         android: AndroidNotificationDetails(channel, name,
-            importance: importance, priority: Priority.high, category: AndroidNotificationCategory.reminder),
+            importance: importance, priority: Priority.high, category: AndroidNotificationCategory.reminder, icon: 'ic_stat_workstation', color: const Color(0xFFFF5A1F)),
         iOS: const DarwinNotificationDetails(),
       );
 

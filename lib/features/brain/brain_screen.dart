@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/gemini.dart';
 import '../../core/icons.dart';
+import '../../core/mascot.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
@@ -171,8 +172,8 @@ class _BrainScreenState extends State<BrainScreen> {
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
                     child: Row(children: [
-                      const PulseDot(AppColors.accent, size: 6),
-                      const SizedBox(width: 6),
+                      const Mascot(mood: Mood.thinking, size: 36),
+                      const SizedBox(width: 4),
                       Text('Reading and tagging $processing item${processing > 1 ? 's' : ''}…', style: TextStyle(color: AppColors.muted, fontSize: 13)),
                     ]),
                   ),

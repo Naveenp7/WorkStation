@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/icons.dart';
+import '../core/mascot.dart';
 import '../core/notifications.dart';
 import '../core/settings.dart';
 import '../core/theme.dart';
@@ -37,13 +38,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
           children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ClipRRect(
+            Row(children: [
+              ClipRRect(
                 borderRadius: BorderRadius.circular(16),
                 child: Image.asset('assets/brand/logo.png', width: 56, height: 56),
               ),
-            ),
+              const Spacer(),
+              const Mascot(mood: Mood.wave, size: 96),
+            ]),
             const SizedBox(height: 28),
             Text('Workstation', style: t.displaySmall),
             const SizedBox(height: 10),

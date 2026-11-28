@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/gemini.dart';
 import '../../core/icons.dart';
+import '../../core/mascot.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
@@ -216,8 +217,8 @@ class _DashboardState extends State<_Dashboard> {
           padding: const EdgeInsets.fromLTRB(16, 40, 16, 16),
           child: connecting
               ? Column(children: [
-                  const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2)),
-                  const SizedBox(height: 16),
+                  const Mascot(mood: Mood.thinking, size: 110),
+                  const SizedBox(height: 8),
                   Text('Connecting to ${ops.active!.host}…', style: TextStyle(color: AppColors.muted)),
                 ])
               : EmptyState(

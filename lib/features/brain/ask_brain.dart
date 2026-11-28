@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/gemini.dart';
 import '../../core/icons.dart';
+import '../../core/mascot.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -84,7 +85,7 @@ class _AskBrainScreenState extends State<AskBrainScreen> {
           child: _items.isEmpty
               ? ListView(padding: const EdgeInsets.all(20), children: [
                   const SizedBox(height: 20),
-                  Center(child: IconBadge(Ic.vault, size: 56)),
+                  const Center(child: Mascot(mood: Mood.wave, size: 120)),
                   const SizedBox(height: 14),
                   Text('Ask anything about your ${brain.items.length} saved items',
                       textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
@@ -131,8 +132,8 @@ class _AskBrainScreenState extends State<AskBrainScreen> {
                         Padding(
                           padding: EdgeInsets.only(bottom: 16),
                           child: Row(children: [
-                            SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                            SizedBox(width: 10),
+                            Mascot(mood: Mood.thinking, size: 44),
+                            SizedBox(width: 6),
                             Text('Searching your vault…', style: TextStyle(color: AppColors.muted)),
                           ]),
                         )

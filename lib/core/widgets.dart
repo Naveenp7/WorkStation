@@ -4,6 +4,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'icons.dart';
+import 'mascot.dart';
 import 'theme.dart';
 import 'voice.dart';
 
@@ -387,7 +388,17 @@ class EmptyState extends StatelessWidget {
   final String message;
   final String? actionLabel;
   final VoidCallback? onAction;
-  const EmptyState({super.key, required this.icon, required this.title, required this.message, this.actionLabel, this.onAction});
+  final Mood? mood;
+  const EmptyState({super.key, required this.icon, required this.title, required this.message, this.actionLabel, this.onAction, this.mood});
+
+  Mood get _mood {
+    if (mood != null) return mood!;
+    final t = title.toLowerCase();
+    if (t.contains('no match') || t.contains('nothing found') || t.contains('couldn') || t.contains('can’t') || t.contains('rejected')) return Mood.sad;
+    if (t.contains('nothing due') || t.contains('clear') || t.contains('have a date') || t.contains('empty')) return Mood.happy;
+    if (t.contains('nothing planned') || t.contains('no tasks here')) return Mood.sleeping;
+    return Mood.wave;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -397,13 +408,8 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(color: AppColors.surface, shape: BoxShape.circle, border: Border.all(color: AppColors.border)),
-              child: Icon(icon, size: 26, color: AppColors.muted),
-            ),
-            const SizedBox(height: 16),
+            Mascot(mood: _mood, size: 112),
+            const SizedBox(height: 10),
             Text(title, style: Theme.of(context).textTheme.titleMedium, textAlign: TextAlign.center),
             const SizedBox(height: 6),
             Text(message, style: TextStyle(color: AppColors.muted, height: 1.45, fontSize: 14), textAlign: TextAlign.center),

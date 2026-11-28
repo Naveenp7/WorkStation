@@ -130,20 +130,25 @@ class _StandbyScreenState extends State<StandbyScreen> {
             ),
             // controls
             Positioned(
-              top: 14,
-              right: 18,
-              child: AnimatedOpacity(
-                opacity: _chrome ? 1 : 0,
-                duration: const Duration(milliseconds: 300),
-                child: IgnorePointer(
-                  ignoring: !_chrome,
-                  child: Row(children: [
-                    Text(titles[_page], style: const TextStyle(color: _dim, fontSize: 13, fontWeight: FontWeight.w500)),
-                    const SizedBox(width: 12),
-                    _RoundBtn(_night ? Ic.sun : Ic.dim, () => setState(() => _night = !_night), tooltip: _night ? 'Brighter' : 'Night dim'),
-                    const SizedBox(width: 8),
-                    _RoundBtn(Ic.close, () => Navigator.pop(context), tooltip: 'Exit standby'),
-                  ]),
+              bottom: 6,
+              left: 20,
+              child: SafeArea(
+                child: AnimatedOpacity(
+                  opacity: _chrome ? 1 : 0,
+                  duration: const Duration(milliseconds: 300),
+                  child: IgnorePointer(
+                    ignoring: !_chrome,
+                    child: Row(children: [
+                      _RoundBtn(Ic.close, () => Navigator.pop(context), tooltip: 'Exit standby', size: 38),
+                      const SizedBox(width: 8),
+                      _RoundBtn(_night ? Ic.sun : Ic.dim, () => setState(() => _night = !_night), tooltip: _night ? 'Brighter' : 'Night dim', size: 38),
+                      const SizedBox(width: 12),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
+                        child: Text(titles[_page], key: ValueKey(_page), style: const TextStyle(color: _dim, fontSize: 13, fontWeight: FontWeight.w600)),
+                      ),
+                    ]),
+                  ),
                 ),
               ),
             ),
@@ -959,10 +964,10 @@ class _ClockFacePage extends StatelessWidget {
             AspectRatio(
               aspectRatio: 1,
               child: TweenAnimationBuilder<double>(
-                tween: Tween(end: now.second.toDouble()),
+                tween: Tween(end: (now.millisecondsSinceEpoch ~/ 1000).toDouble()),
                 duration: const Duration(milliseconds: 300),
                 curve: Curves.easeOutBack,
-                builder: (_, sec, _) => CustomPaint(painter: _FacePainter(now, sec, night)),
+                builder: (_, total, _) => CustomPaint(painter: _FacePainter(now, total % 60, night)),
               ),
             ),
             const SizedBox(width: 48),

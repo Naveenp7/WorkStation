@@ -119,7 +119,14 @@ class TaskTile extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TaskCheck(task: task, onTap: () => work.toggleDone(task)),
+              TaskCheck(
+                task: task,
+                onTap: () async {
+                  final completing = !task.isDone;
+                  await work.toggleDone(task);
+                  if (completing && context.mounted) toast(context, _cheer(task.title));
+                },
+              ),
               const SizedBox(width: 6),
               Expanded(
                 child: Padding(
@@ -169,6 +176,11 @@ class TaskTile extends StatelessWidget {
           Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
         ]),
       );
+}
+
+String _cheer(String title) {
+  const lines = ['Nice work', 'Done and dusted', 'One less thing', 'Crushed it', 'Look at you go'];
+  return '${lines[title.length % lines.length]} — “${title.length > 28 ? '${title.substring(0, 28)}…' : title}”';
 }
 
 class _Meta extends StatelessWidget {

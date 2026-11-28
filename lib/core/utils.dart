@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'mascot.dart';
+
 DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 bool sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 DateTime get today => dateOnly(DateTime.now());
@@ -69,7 +71,12 @@ void toast(BuildContext context, String msg, {bool error = false}) {
   final m = ScaffoldMessenger.maybeOf(context);
   m?.hideCurrentSnackBar();
   m?.showSnackBar(SnackBar(
-    content: Text(msg, style: error ? const TextStyle(color: Colors.white) : null),
+    padding: const EdgeInsets.fromLTRB(8, 6, 16, 6),
+    content: Row(children: [
+      Mascot(mood: error ? Mood.sad : Mood.happy, size: 40),
+      const SizedBox(width: 8),
+      Expanded(child: Text(msg, style: error ? const TextStyle(color: Colors.white) : null)),
+    ]),
     backgroundColor: error ? const Color(0xFFD13438) : null,
   ));
 }
