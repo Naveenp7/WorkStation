@@ -192,6 +192,8 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
             autofocus: _isNew,
             textCapitalization: TextCapitalization.sentences,
             maxLines: null,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => FocusScope.of(context).unfocus(),
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: -0.6, color: AppColors.text),
             decoration: const InputDecoration(
               hintText: 'What needs doing?',
