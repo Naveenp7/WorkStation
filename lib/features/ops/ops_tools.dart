@@ -4,10 +4,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/db.dart';
 import '../../core/gemini.dart';
+import '../../core/icons.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
@@ -85,15 +87,15 @@ class _ProcessesScreenState extends State<ProcessesScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Wrap(spacing: 8, runSpacing: 8, children: [
                 Pill('PID ${p['pid']}', color: AppColors.muted),
-                Pill('CPU ${p['cpu']}%', color: AppColors.primary),
-                Pill('RAM ${fmtBytes(p['rss'])}', color: AppColors.violet),
+                Pill('CPU ${p['cpu']}%', color: AppColors.ink),
+                Pill('RAM ${fmtBytes(p['rss'])}', color: AppColors.purple),
                 if ((p['user'] ?? '').toString().isNotEmpty) Pill(p['user'], color: AppColors.info),
                 Pill(p['status'] ?? '', color: AppColors.teal),
               ]),
               const SizedBox(height: 16),
               if (hasKey)
                 AiButton(
-                  label: 'What is this process?',
+                  label: 'What is this?',
                   loading: busy,
                   onPressed: () async {
                     setS(() => busy = true);
@@ -113,7 +115,7 @@ class _ProcessesScreenState extends State<ProcessesScreen> {
               const SizedBox(height: 12),
               FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-                icon: const Icon(Icons.dangerous_outlined),
+                icon: const Icon(Ic.stop),
                 label: const Text('End process'),
                 onPressed: () async {
                   if (!await confirmDialog(ctx, 'End ${p['name']}?', 'Unsaved work in this app will be lost.', confirm: 'End')) return;
@@ -161,7 +163,7 @@ class _ProcessesScreenState extends State<ProcessesScreen> {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: TextField(
             onChanged: (v) => setState(() => _q = v.trim()),
-            decoration: const InputDecoration(hintText: 'Search by name or PID', prefixIcon: Icon(Icons.search_rounded)),
+            decoration: const InputDecoration(hintText: 'Search by name or PID', prefixIcon: Icon(Ic.search)),
           ),
         ),
         Padding(
@@ -202,7 +204,7 @@ class _ProcessesScreenState extends State<ProcessesScreen> {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(p['name'], style: const TextStyle(fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
                         Text('PID ${p['pid']}${(p['user'] ?? '').toString().isNotEmpty ? ' · ${p['user']}' : ''}',
-                            style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                            style: TextStyle(color: AppColors.muted, fontSize: 12)),
                       ]),
                     ),
                     SizedBox(
@@ -210,14 +212,14 @@ class _ProcessesScreenState extends State<ProcessesScreen> {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                         Text('${cpu.toStringAsFixed(1)}%',
                             style: TextStyle(fontWeight: FontWeight.w700, color: cpu > 50 ? AppColors.danger : (cpu > 15 ? AppColors.warning : AppColors.text))),
-                        const Text('CPU', style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                        Text('CPU', style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
                       ]),
                     ),
                     SizedBox(
                       width: 78,
                       child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                         Text(fmtBytes(p['rss']), style: TextStyle(fontWeight: FontWeight.w700, color: memFrac > 0.15 ? AppColors.warning : AppColors.text)),
-                        const Text('RAM', style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                        Text('RAM', style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
                       ]),
                     ),
                   ]),
@@ -293,14 +295,14 @@ class _ServersScreenState extends State<ServersScreen> {
   Widget build(BuildContext context) {
     final ports = _allPorts ? _ports : _ports.where((p) => p['dev'] == true).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Dev servers'), actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))]),
+      appBar: AppBar(title: const Text('Dev servers'), actions: [IconButton(onPressed: _load, icon: const Icon(Ic.refresh))]),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'srv-fab',
         onPressed: () async {
           await showAppSheet(context, const _ServerEditor());
           _load(silent: true);
         },
-        icon: const Icon(Icons.add_rounded),
+        icon: const Icon(Ic.add),
         label: const Text('Server'),
       ),
       body: RefreshIndicator(
@@ -332,8 +334,8 @@ class _ServersScreenState extends State<ServersScreen> {
                       width: 56,
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(10)),
-                      child: Text('${p['port']}', style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
+                      decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(10)),
+                      child: Text('${p['port']}', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink)),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -344,7 +346,7 @@ class _ServersScreenState extends State<ServersScreen> {
                           (p['cmdline'] ?? '').toString().isNotEmpty ? p['cmdline'] : '${p['address']} · PID ${p['pid'] ?? '-'}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                          style: TextStyle(color: AppColors.muted, fontSize: 12),
                         ),
                       ]),
                     ),
@@ -422,9 +424,9 @@ class _ServersScreenState extends State<ServersScreen> {
             ),
           ]),
           const SizedBox(height: 4),
-          Text(s['command'], style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5)),
+          Text(s['command'], style: GoogleFonts.geistMono(fontSize: 12.5)),
           if ((s['cwd'] ?? '').toString().isNotEmpty)
-            Text(s['cwd'], style: const TextStyle(color: AppColors.muted, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(s['cwd'], style: TextStyle(color: AppColors.muted, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
           const SizedBox(height: 6),
           Wrap(spacing: 6, children: [
             Pill(running ? 'Running' : (listening ? 'Port in use' : 'Stopped'), color: color),
@@ -437,16 +439,16 @@ class _ServersScreenState extends State<ServersScreen> {
             if (busy)
               const Padding(padding: EdgeInsets.all(8), child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
             else if (!running)
-              FilledButton.tonalIcon(onPressed: () => _act(s, 'start'), icon: const Icon(Icons.play_arrow_rounded), label: const Text('Start'))
+              FilledButton.tonalIcon(onPressed: () => _act(s, 'start'), icon: const Icon(Ic.play), label: const Text('Start'))
             else ...[
-              FilledButton.tonalIcon(onPressed: () => _act(s, 'stop'), icon: const Icon(Icons.stop_rounded), label: const Text('Stop')),
+              FilledButton.tonalIcon(onPressed: () => _act(s, 'stop'), icon: const Icon(Ic.stop), label: const Text('Stop')),
               const SizedBox(width: 8),
-              IconButton.outlined(onPressed: () => _act(s, 'restart'), icon: const Icon(Icons.restart_alt_rounded)),
+              IconButton.outlined(onPressed: () => _act(s, 'restart'), icon: const Icon(Ic.refresh)),
             ],
             const Spacer(),
             TextButton.icon(
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LogsScreen(server: s))),
-              icon: const Icon(Icons.article_outlined, size: 18),
+              icon: const Icon(Ic.logs, size: 18),
               label: const Text('Logs'),
             ),
           ]),
@@ -481,13 +483,13 @@ class _ServerEditorState extends State<_ServerEditor> {
           const SizedBox(height: 10),
           TextField(
             controller: _cmd,
-            style: const TextStyle(fontFamily: 'monospace'),
+            style: GoogleFonts.geistMono(),
             decoration: const InputDecoration(labelText: 'Command', hintText: 'npm run dev'),
           ),
           const SizedBox(height: 10),
           TextField(
             controller: _cwd,
-            style: const TextStyle(fontFamily: 'monospace'),
+            style: GoogleFonts.geistMono(),
             decoration: const InputDecoration(labelText: 'Working folder', hintText: r'C:\code\my-app'),
           ),
           const SizedBox(height: 10),
@@ -593,11 +595,11 @@ class _LogsScreenState extends State<LogsScreen> {
         actions: [
           IconButton(
             tooltip: _follow ? 'Following' : 'Follow',
-            icon: Icon(_follow ? Icons.vertical_align_bottom_rounded : Icons.pause_rounded),
+            icon: Icon(_follow ? Ic.arrowDown : Ic.pause),
             onPressed: () => setState(() => _follow = !_follow),
           ),
           IconButton(
-            icon: const Icon(Icons.copy_rounded),
+            icon: const Icon(Ic.copy),
             onPressed: () {
               Clipboard.setData(ClipboardData(text: _lines.join('\n')));
               toast(context, 'Logs copied');
@@ -617,7 +619,7 @@ class _LogsScreenState extends State<LogsScreen> {
         Expanded(
           child: Container(
             margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(color: AppColors.codeBg, borderRadius: BorderRadius.circular(16)),
             child: _lines.isEmpty
                 ? const Center(child: Text('No output yet. Logs appear for servers started from PocketOps.', style: TextStyle(color: Colors.white54)))
                 : ListView.builder(
@@ -632,7 +634,7 @@ class _LogsScreenState extends State<LogsScreen> {
                           : lower.contains('warn')
                               ? const Color(0xFFFDE68A)
                               : const Color(0xFFE2E8F0);
-                      return SelectableText(l, style: TextStyle(fontFamily: 'monospace', fontSize: 11.5, color: c, height: 1.35));
+                      return SelectableText(l, style: GoogleFonts.geistMono(fontSize: 11.5, color: c, height: 1.35));
                     },
                   ),
           ),
@@ -762,7 +764,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
             selected: {_shell},
             onSelectionChanged: (s) => setState(() => _shell = s.first),
           ),
-          IconButton(icon: const Icon(Icons.delete_sweep_outlined), onPressed: () => setState(_runs.clear)),
+          IconButton(icon: const Icon(Ic.trash), onPressed: () => setState(_runs.clear)),
         ],
       ),
       body: Column(children: [
@@ -776,7 +778,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: InputChip(
-                    avatar: const Icon(Icons.bolt_rounded, size: 16),
+                    avatar: const Icon(Ic.bookmark, size: 16),
                     label: Text(s.name),
                     onPressed: () {
                       if (s.cwd.isNotEmpty) _cwd.text = s.cwd;
@@ -805,7 +807,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
         Expanded(
           child: Container(
             margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-            decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(color: AppColors.codeBg, borderRadius: BorderRadius.circular(16)),
             child: _runs.isEmpty
                 ? const Center(
                     child: Padding(
@@ -829,35 +831,35 @@ class _TerminalScreenState extends State<TerminalScreen> {
             child: Column(children: [
               TextField(
                 controller: _cwd,
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5),
+                style: GoogleFonts.geistMono(fontSize: 12.5),
                 decoration: const InputDecoration(
                   isDense: true,
                   hintText: r'Working folder (optional), e.g. C:\code\app',
-                  prefixIcon: Icon(Icons.folder_open_rounded, size: 18),
+                  prefixIcon: Icon(Ic.folder, size: 18),
                 ),
               ),
               const SizedBox(height: 8),
               Row(children: [
                 if (hasKey)
                   IconButton.filledTonal(
-                    tooltip: 'AI: generate command',
+                    tooltip: 'Write a command for me',
                     onPressed: _aiBusy ? null : _aiGenerate,
                     icon: _aiBusy
                         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.auto_awesome),
+                        : const Icon(Ic.wand),
                   ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: TextField(
                     controller: _cmd,
-                    style: const TextStyle(fontFamily: 'monospace'),
+                    style: GoogleFonts.geistMono(),
                     autocorrect: false,
                     enableSuggestions: false,
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => _exec(),
                     decoration: InputDecoration(
                       hintText: _shell == 'powershell' ? 'PS> command' : 'C:\\> command',
-                      suffixIcon: IconButton(icon: const Icon(Icons.bookmark_add_outlined), onPressed: _saveSnippet),
+                      suffixIcon: IconButton(icon: const Icon(Ic.bookmark), onPressed: _saveSnippet),
                     ),
                   ),
                 ),
@@ -866,7 +868,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                   onPressed: _running ? null : _exec,
                   icon: _running
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : const Icon(Icons.play_arrow_rounded),
+                      : const Icon(Ic.play),
                 ),
               ]),
             ]),
@@ -906,7 +908,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 Clipboard.setData(ClipboardData(text: '${res['stdout']}${res['stderr']}'));
                 toast(context, 'Output copied');
               },
-              child: const Padding(padding: EdgeInsets.all(4), child: Icon(Icons.copy_rounded, size: 15, color: Colors.white54)),
+              child: const Padding(padding: EdgeInsets.all(4), child: Icon(Ic.copy, size: 15, color: Colors.white54)),
             ),
             if (hasKey)
               InkWell(
@@ -916,7 +918,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                     setState(() => r.ai = a);
                   });
                 },
-                child: const Padding(padding: EdgeInsets.all(4), child: Icon(Icons.auto_awesome, size: 15, color: Color(0xFFC4B5FD))),
+                child: const Padding(padding: EdgeInsets.all(4), child: Icon(Ic.wand, size: 15, color: Color(0xFFC4B5FD))),
               ),
           ]),
           if (r.ai != null) Padding(padding: const EdgeInsets.only(top: 6), child: AiResultCard(text: r.ai!, onClose: () => setState(() => r.ai = null))),
@@ -957,7 +959,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
   Widget build(BuildContext context) {
     final s = context.watch<OpsStore>().stats;
     return Scaffold(
-      appBar: AppBar(title: const Text('Network'), actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))]),
+      appBar: AppBar(title: const Text('Network'), actions: [IconButton(onPressed: _load, icon: const Icon(Ic.refresh))]),
       body: _net == null
           ? Center(child: _error != null ? Text(_error!) : const CircularProgressIndicator())
           : ListView(
@@ -965,15 +967,15 @@ class _NetworkScreenState extends State<NetworkScreen> {
               children: [
                 if (s != null)
                   Row(children: [
-                    Expanded(child: StatTile(label: 'Upload now', value: fmtRate(s['net']['up']), icon: Icons.north_rounded, color: AppColors.pink, sub: 'Total ${fmtBytes(s['net']['total_sent'])}')),
+                    Expanded(child: StatTile(label: 'Upload now', value: fmtRate(s['net']['up']), icon: Ic.arrowUp, color: AppColors.pink, sub: 'Total ${fmtBytes(s['net']['total_sent'])}')),
                     const SizedBox(width: 10),
-                    Expanded(child: StatTile(label: 'Download now', value: fmtRate(s['net']['down']), icon: Icons.south_rounded, color: AppColors.info, sub: 'Total ${fmtBytes(s['net']['total_recv'])}')),
+                    Expanded(child: StatTile(label: 'Download now', value: fmtRate(s['net']['down']), icon: Ic.arrowDown, color: AppColors.info, sub: 'Total ${fmtBytes(s['net']['total_recv'])}')),
                   ]),
                 const SizedBox(height: 10),
                 Row(children: [
-                  Expanded(child: StatTile(label: 'Connections', value: '${_net!['established']}', icon: Icons.link_rounded, color: AppColors.success)),
+                  Expanded(child: StatTile(label: 'Connections', value: '${_net!['established']}', icon: Ic.link, color: AppColors.success)),
                   const SizedBox(width: 10),
-                  Expanded(child: StatTile(label: 'Listening ports', value: '${_net!['listening']}', icon: Icons.hearing_rounded, color: AppColors.warning)),
+                  Expanded(child: StatTile(label: 'Listening ports', value: '${_net!['listening']}', icon: Ic.server, color: AppColors.warning)),
                 ]),
                 const SectionHeader('Interfaces'),
                 for (final i in (_net!['interfaces'] as List))
@@ -981,13 +983,13 @@ class _NetworkScreenState extends State<NetworkScreen> {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: AppCard(
                       child: Row(children: [
-                        Icon(Icons.settings_ethernet_rounded, color: i['up'] == true ? AppColors.success : AppColors.muted),
+                        Icon(Ic.network, color: i['up'] == true ? AppColors.success : AppColors.muted),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(i['name'], style: const TextStyle(fontWeight: FontWeight.w600)),
                             Text('${(i['ipv4'] as List).join(', ')}${(i['speed'] ?? 0) > 0 ? ' · ${i['speed']} Mbps' : ''}',
-                                style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                                style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
                           ]),
                         ),
                         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -1061,8 +1063,8 @@ class _ScreenshotScreenState extends State<ScreenshotScreen> {
       appBar: AppBar(
         title: const Text('Desktop screen'),
         actions: [
-          if (_png != null) IconButton(tooltip: 'Save to BrainVault', onPressed: _saveToBrain, icon: const Icon(Icons.psychology_rounded)),
-          IconButton(onPressed: _loading ? null : _grab, icon: const Icon(Icons.refresh_rounded)),
+          if (_png != null) IconButton(tooltip: 'Save to BrainVault', onPressed: _saveToBrain, icon: const Icon(Ic.vault)),
+          IconButton(onPressed: _loading ? null : _grab, icon: const Icon(Ic.refresh)),
         ],
       ),
       body: _loading && _png == null
@@ -1081,7 +1083,7 @@ class _ScreenshotScreenState extends State<ScreenshotScreen> {
                       ),
                       Padding(
                         padding: const EdgeInsets.all(12),
-                        child: Text('Captured ${fmtTime(_at!)} · pinch to zoom', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                        child: Text('Captured ${fmtTime(_at!)} · pinch to zoom', style: TextStyle(color: AppColors.muted, fontSize: 12)),
                       ),
                     ]),
     );
@@ -1109,15 +1111,15 @@ void showPowerSheet(BuildContext context) {
     SheetScaffold(
       title: 'Power',
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        ListTile(leading: const Icon(Icons.lock_outline_rounded), title: const Text('Lock screen'), onTap: () => run('lock', 'Lock')),
-        ListTile(leading: const Icon(Icons.bedtime_outlined), title: const Text('Sleep'), onTap: () => run('sleep', 'Sleep', confirm: true)),
-        ListTile(leading: const Icon(Icons.volume_off_outlined), title: const Text('Toggle mute'), onTap: () => run('volume_mute', 'Mute')),
-        ListTile(leading: const Icon(Icons.restart_alt_rounded), title: const Text('Restart'), onTap: () => run('restart', 'Restart', confirm: true)),
+        ListTile(leading: const Icon(Ic.lock), title: const Text('Lock screen'), onTap: () => run('lock', 'Lock')),
+        ListTile(leading: const Icon(Ic.moon), title: const Text('Sleep'), onTap: () => run('sleep', 'Sleep', confirm: true)),
+        ListTile(leading: const Icon(Ic.mute), title: const Text('Toggle mute'), onTap: () => run('volume_mute', 'Mute')),
+        ListTile(leading: const Icon(Ic.refresh), title: const Text('Restart'), onTap: () => run('restart', 'Restart', confirm: true)),
         ListTile(
-            leading: const Icon(Icons.power_settings_new_rounded, color: AppColors.danger),
+            leading: const Icon(Ic.power, color: AppColors.danger),
             title: const Text('Shut down', style: TextStyle(color: AppColors.danger)),
             onTap: () => run('shutdown', 'Shut down', confirm: true)),
-        ListTile(leading: const Icon(Icons.cancel_outlined), title: const Text('Cancel pending shutdown/restart'), onTap: () => run('cancel_shutdown', 'Cancel')),
+        ListTile(leading: const Icon(Ic.close), title: const Text('Cancel pending shutdown/restart'), onTap: () => run('cancel_shutdown', 'Cancel')),
       ]),
     ),
   );
@@ -1136,7 +1138,7 @@ void showClipboardSheet(BuildContext context) {
         Row(children: [
           Expanded(
             child: OutlinedButton.icon(
-              icon: const Icon(Icons.download_rounded),
+              icon: const Icon(Ic.download),
               label: const Text('Get from PC'),
               onPressed: () => _guard(context, () async {
                 final t = await ops.clipboard();
@@ -1149,7 +1151,7 @@ void showClipboardSheet(BuildContext context) {
           const SizedBox(width: 10),
           Expanded(
             child: FilledButton.icon(
-              icon: const Icon(Icons.upload_rounded),
+              icon: const Icon(Ic.upload),
               label: const Text('Send to PC'),
               onPressed: () => _guard(context, () async {
                 if (c.text.isEmpty) {

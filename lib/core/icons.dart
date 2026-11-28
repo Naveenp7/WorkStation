@@ -77,6 +77,7 @@ class Ic {
   static const IconData info = PhosphorIconsRegular.info;
   static const IconData rocket = PhosphorIconsRegular.rocketLaunch;
   static const IconData box = PhosphorIconsRegular.archive;
+  static const IconData wand = PhosphorIconsRegular.magicWand;
 
   // pc
   static const IconData cpu = PhosphorIconsRegular.cpu;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/icons.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
@@ -21,8 +22,8 @@ class _PairScreenState extends State<PairScreen> {
   late final _name = TextEditingController(text: widget.edit?.name ?? '');
   bool _scanning = false;
   bool _connecting = false;
-  List<DiscoveredAgent> _found = [];
   bool _scanned = false;
+  List<DiscoveredAgent> _found = [];
 
   @override
   void initState() {
@@ -37,11 +38,7 @@ class _PairScreenState extends State<PairScreen> {
       setState(() {
         _found = r;
         _scanned = true;
-        if (r.length == 1 && _host.text.isEmpty) {
-          _host.text = r.first.host;
-          _port.text = '${r.first.port}';
-          _name.text = r.first.name;
-        }
+        if (r.length == 1 && _host.text.isEmpty) _select(r.first);
       });
     } catch (e) {
       if (mounted) toast(context, 'Scan failed: $e', error: true);
@@ -50,12 +47,18 @@ class _PairScreenState extends State<PairScreen> {
     }
   }
 
+  void _select(DiscoveredAgent a) {
+    _host.text = a.host;
+    _port.text = '${a.port}';
+    _name.text = a.name;
+  }
+
   Future<void> _connect() async {
     final host = _host.text.trim();
     final port = int.tryParse(_port.text.trim()) ?? 47800;
     final code = _code.text.trim();
     if (host.isEmpty || code.isEmpty) {
-      toast(context, 'Enter the address and pairing code', error: true);
+      toast(context, 'Enter the PC address and pairing code', error: true);
       return;
     }
     setState(() => _connecting = true);
@@ -79,55 +82,63 @@ class _PairScreenState extends State<PairScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.edit == null ? 'Add desktop' : 'Edit connection')),
+      appBar: AppBar(title: Text(widget.edit == null ? 'Pair your PC' : 'Edit connection')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
         children: [
-          SectionHeader('Found on your network',
+          SectionHeader('On this Wi-Fi',
               trailing: _scanning
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : TextButton.icon(onPressed: _scan, icon: const Icon(Icons.radar_rounded, size: 18), label: const Text('Scan'))),
-          if (_found.isEmpty)
-            AppCard(
-              child: Row(children: [
-                Icon(_scanning ? Icons.wifi_find_rounded : Icons.search_off_rounded, color: AppColors.muted),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    _scanning
-                        ? 'Looking for PocketOps agents on this Wi-Fi…'
-                        : _scanned
-                            ? 'No agent found. Make sure start_agent.bat is running and the PC is on the same Wi-Fi — or enter the address shown in the agent window below.'
-                            : 'Tap Scan to search your Wi-Fi.',
-                    style: const TextStyle(color: AppColors.muted, fontSize: 13.5, height: 1.35),
+                  ? Padding(padding: const EdgeInsets.only(right: 8), child: PulseDot(AppColors.accent, size: 7))
+                  : TextButton.icon(onPressed: _scan, icon: const Icon(Ic.scan, size: 16), label: const Text('Scan again'))),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            child: _found.isEmpty
+                ? AppCard(
+                    key: ValueKey('$_scanning$_scanned'),
+                    child: Row(children: [
+                      if (_scanning) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) else Icon(Ic.pc, color: AppColors.faint),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text(
+                          _scanning
+                              ? 'Looking for PCs running PocketOps…'
+                              : _scanned
+                                  ? 'Nothing found. Check that start_agent.bat is running and both devices share the same Wi-Fi — or type the address below.'
+                                  : 'Tap Scan to look for your PC.',
+                          style: TextStyle(color: AppColors.muted, fontSize: 14, height: 1.4),
+                        ),
+                      ),
+                    ]),
+                  )
+                : Column(
+                    key: const ValueKey('found'),
+                    children: staggered([
+                      for (final a in _found)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: AppCard(
+                            borderColor: _host.text == a.host ? AppColors.ink : null,
+                            onTap: () => setState(() => _select(a)),
+                            child: Row(children: [
+                              Icon(Ic.pc, color: AppColors.text),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text(a.name, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: AppColors.text)),
+                                  Text('${a.host}:${a.port}', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                                ]),
+                              ),
+                              AnimatedOpacity(
+                                opacity: _host.text == a.host ? 1 : 0,
+                                duration: const Duration(milliseconds: 180),
+                                child: Icon(Ic.check, size: 18, color: AppColors.text),
+                              ),
+                            ]),
+                          ),
+                        ),
+                    ]),
                   ),
-                ),
-              ]),
-            )
-          else
-            for (final a in _found)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: AppCard(
-                  borderColor: _host.text == a.host ? AppColors.primary : null,
-                  onTap: () => setState(() {
-                    _host.text = a.host;
-                    _port.text = '${a.port}';
-                    _name.text = a.name;
-                  }),
-                  child: Row(children: [
-                    const IconBadge(Icons.desktop_windows_rounded, color: AppColors.ops),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(a.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        Text('${a.host}:${a.port}', style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
-                      ]),
-                    ),
-                    if (_host.text == a.host) const Icon(Icons.check_circle_rounded, color: AppColors.primary),
-                  ]),
-                ),
-              ),
+          ),
           const SectionHeader('Connection'),
           Row(children: [
             Expanded(
@@ -139,33 +150,28 @@ class _PairScreenState extends State<PairScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            Expanded(
-              child: TextField(controller: _port, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Port')),
-            ),
+            Expanded(child: TextField(controller: _port, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Port'))),
           ]),
           const SizedBox(height: 12),
           TextField(
             controller: _code,
             textCapitalization: TextCapitalization.characters,
-            style: const TextStyle(letterSpacing: 2, fontWeight: FontWeight.w700),
-            decoration: const InputDecoration(labelText: 'Pairing code', hintText: 'ABCD-1234', prefixIcon: Icon(Icons.password_rounded)),
+            autocorrect: false,
+            style: mono(size: 17, color: AppColors.text).copyWith(letterSpacing: 3, fontWeight: FontWeight.w600),
+            decoration: const InputDecoration(labelText: 'Pairing code', hintText: 'ABCD-1234'),
           ),
           const SizedBox(height: 12),
-          TextField(controller: _name, decoration: const InputDecoration(labelText: 'Name (optional)', hintText: 'Work PC')),
-          const SizedBox(height: 20),
-          FilledButton.icon(
+          TextField(controller: _name, decoration: const InputDecoration(labelText: 'Name · optional', hintText: 'Work PC')),
+          const SizedBox(height: 22),
+          FilledButton(
             onPressed: _connecting ? null : _connect,
-            icon: _connecting
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Icon(Icons.link_rounded),
-            label: const Text('Connect'),
+            child: _connecting
+                ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.onInk))
+                : const Text('Connect'),
           ),
-          const SizedBox(height: 16),
-          const Text(
-            'The pairing code is shown in the agent window on your PC. All traffic stays on your local network.',
-            style: TextStyle(color: AppColors.muted, fontSize: 12.5),
-            textAlign: TextAlign.center,
-          ),
+          const SizedBox(height: 14),
+          Text('The code is shown in the agent window on your PC. Everything stays on your local network.',
+              style: TextStyle(color: AppColors.muted, fontSize: 12.5, height: 1.4), textAlign: TextAlign.center),
         ],
       ),
     );

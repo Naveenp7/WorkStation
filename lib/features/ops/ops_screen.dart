@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/gemini.dart';
+import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
@@ -18,49 +19,49 @@ class OpsScreen extends StatelessWidget {
     final ops = context.watch<OpsStore>();
     final d = ops.active;
     return Scaffold(
-      appBar: AppBar(
-        title: d == null
-            ? const Text('PocketOps')
-            : InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: () => _deviceSwitcher(context),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  _StatusDot(ops.state),
-                  const SizedBox(width: 8),
-                  Flexible(child: Text(d.name, overflow: TextOverflow.ellipsis)),
-                  const Icon(Icons.expand_more_rounded),
+      body: SafeArea(
+        bottom: false,
+        child: d == null
+            ? ListView(children: [
+                PageHeader('Your PC', actions: [
+                  HeaderButton(Ic.add, tooltip: 'Add PC', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PairScreen()))),
                 ]),
-              ),
-        actions: [
-          if (d != null)
-            IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh_rounded), onPressed: ops.refreshNow),
-          IconButton(
-            tooltip: 'Add desktop',
-            icon: const Icon(Icons.add_to_queue_rounded),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PairScreen())),
-          ),
-        ],
+                const _SetupGuide(),
+              ])
+            : const _Dashboard(),
       ),
-      body: d == null ? const _SetupGuide() : const _Dashboard(),
     );
   }
+}
 
-  void _deviceSwitcher(BuildContext context) {
-    final ops = context.read<OpsStore>();
-    showAppSheet(
-      context,
-      SheetScaffold(
-        title: 'Desktops',
-        child: ListView(shrinkWrap: true, children: [
-          for (final d in ops.devices)
-            ListTile(
-              leading: const Icon(Icons.desktop_windows_rounded),
-              title: Text(d.name),
-              subtitle: Text('${d.host}:${d.port}${d.lastSeen != null ? ' · seen ${timeAgo(d.lastSeen!)}' : ''}'),
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (d.id == ops.active?.id) const Icon(Icons.check_rounded, color: AppColors.primary),
+void showDeviceSwitcher(BuildContext context) {
+  final ops = context.read<OpsStore>();
+  showAppSheet(
+    context,
+    SheetScaffold(
+      title: 'Computers',
+      child: ListView(shrinkWrap: true, children: [
+        for (final d in ops.devices)
+          InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () {
+              ops.setActive(d);
+              Navigator.pop(context);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+              child: Row(children: [
+                Icon(Ic.pc, color: AppColors.muted),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(d.name, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: AppColors.text)),
+                    Text('${d.host}:${d.port}${d.lastSeen != null ? ' · seen ${timeAgo(d.lastSeen!)}' : ''}', style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+                  ]),
+                ),
+                if (d.id == ops.active?.id) Icon(Ic.check, size: 18, color: AppColors.text),
                 IconButton(
-                  icon: const Icon(Icons.delete_outline_rounded),
+                  icon: Icon(Ic.trash, size: 18, color: AppColors.faint),
                   onPressed: () async {
                     if (await confirmDialog(context, 'Remove ${d.name}?', 'You can pair it again any time.', confirm: 'Remove')) {
                       await ops.removeDevice(d);
@@ -69,42 +70,20 @@ class OpsScreen extends StatelessWidget {
                   },
                 ),
               ]),
-              onTap: () {
-                ops.setActive(d);
-                Navigator.pop(context);
-              },
             ),
-          ListTile(
-            leading: const Icon(Icons.add_rounded, color: AppColors.primary),
-            title: const Text('Pair another desktop', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const PairScreen()));
-            },
           ),
-        ]),
-      ),
-    );
-  }
-}
-
-class _StatusDot extends StatelessWidget {
-  final ConnState s;
-  const _StatusDot(this.s);
-  @override
-  Widget build(BuildContext context) {
-    final c = switch (s) {
-      ConnState.online => AppColors.success,
-      ConnState.connecting => AppColors.warning,
-      ConnState.unauthorized => AppColors.danger,
-      _ => AppColors.muted,
-    };
-    return Container(
-      width: 10,
-      height: 10,
-      decoration: BoxDecoration(color: c, shape: BoxShape.circle, boxShadow: [BoxShadow(color: c.withValues(alpha: 0.4), blurRadius: 6)]),
-    );
-  }
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () {
+            Navigator.pop(context);
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const PairScreen()));
+          },
+          icon: const Icon(Ic.add, size: 18),
+          label: const Text('Pair another PC'),
+        ),
+      ]),
+    ),
+  );
 }
 
 class _SetupGuide extends StatelessWidget {
@@ -112,50 +91,49 @@ class _SetupGuide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget step(int n, String title, String body) => Padding(
-          padding: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.only(bottom: 18),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Container(
-              width: 28,
-              height: 28,
+              width: 26,
+              height: 26,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(color: AppColors.primarySoft, shape: BoxShape.circle),
-              child: Text('$n', style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800)),
+              decoration: BoxDecoration(color: AppColors.ink, shape: BoxShape.circle),
+              child: Text('$n', style: TextStyle(color: AppColors.onInk, fontWeight: FontWeight.w600, fontSize: 13)),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 2),
-                Text(body, style: const TextStyle(color: AppColors.muted, height: 1.4, fontSize: 13.5)),
+                Text(title, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: AppColors.text)),
+                const SizedBox(height: 3),
+                Text(body, style: TextStyle(color: AppColors.muted, height: 1.45, fontSize: 13.5)),
               ]),
             ),
           ]),
         );
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        const Center(child: IconBadge(Icons.monitor_heart_rounded, color: AppColors.ops, size: 72)),
-        const SizedBox(height: 16),
-        const Text('Connect your Windows PC', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 6),
-        const Text('Monitor CPU, RAM, GPU, disks, network, processes and dev servers — and run commands — over your local Wi-Fi.',
-            textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, height: 1.4)),
-        const SizedBox(height: 24),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: staggered([
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 18),
+          child: Text('Watch CPU, memory, GPU, processes and dev servers on your Windows PC — and run commands — over your home Wi-Fi.',
+              style: TextStyle(color: AppColors.muted, fontSize: 15, height: 1.45)),
+        ),
         AppCard(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 2),
           child: Column(children: [
-            step(1, 'Install Python 3 on your PC', 'From python.org — tick "Add Python to PATH" during install.'),
-            step(2, 'Copy the desktop_agent folder', 'It ships with this project: pocketops_agent.py, requirements.txt and start_agent.bat.'),
-            step(3, 'Run start_agent.bat', 'It installs psutil + pillow, then shows the PC\'s address and an 8-character pairing code. Allow it on Private networks in Windows Firewall.'),
-            step(4, 'Pair from this phone', 'Make sure both are on the same Wi-Fi, tap below, scan the network and enter the code.'),
+            step(1, 'Install Python on the PC', 'Get Python 3 from python.org. Tick “Add Python to PATH” while installing.'),
+            step(2, 'Download the PocketOps folder', 'Grab the desktop_agent folder from the project page and unzip it anywhere.'),
+            step(3, 'Double-click start_agent.bat', 'It installs what it needs, then shows the PC’s address and an 8-letter pairing code. Allow it on private networks if Windows asks.'),
+            step(4, 'Pair this phone', 'Same Wi-Fi on both. Tap below, find your PC and type the code.'),
           ]),
         ),
         const SizedBox(height: 20),
         FilledButton.icon(
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PairScreen())),
-          icon: const Icon(Icons.wifi_find_rounded),
-          label: const Text('Add desktop'),
+          icon: const Icon(Ic.scan, size: 18),
+          label: const Text('Find my PC'),
         ),
-      ],
+      ])),
     );
   }
 }
@@ -184,6 +162,43 @@ class _DashboardState extends State<_Dashboard> {
     }
   }
 
+  void _push(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
+
+  Widget _header(OpsStore ops) {
+    final online = ops.state == ConnState.online;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 12, 12),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => showDeviceSwitcher(context),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                if (online) const PulseDot(AppColors.success, size: 7) else Dot(ops.state == ConnState.connecting ? AppColors.warning : AppColors.danger, size: 7),
+                const SizedBox(width: 4),
+                Text(
+                    switch (ops.state) {
+                      ConnState.online => 'Online',
+                      ConnState.connecting => 'Connecting',
+                      ConnState.unauthorized => 'Code rejected',
+                      _ => 'Offline',
+                    },
+                    style: TextStyle(fontSize: 12.5, color: AppColors.muted, fontWeight: FontWeight.w500)),
+              ]),
+              Row(children: [
+                Flexible(child: Text(ops.active!.name, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.headlineMedium)),
+                const SizedBox(width: 4),
+                Icon(Ic.chevronDown, size: 18, color: AppColors.muted),
+              ]),
+            ]),
+          ),
+        ),
+        HeaderButton(Ic.refresh, tooltip: 'Refresh', onTap: ops.refreshNow),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ops = context.watch<OpsStore>();
@@ -191,264 +206,264 @@ class _DashboardState extends State<_Dashboard> {
     final hasKey = context.read<GeminiService>().ready;
 
     if (s == null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (ops.state == ConnState.connecting || ops.state == ConnState.none) ...[
-              const CircularProgressIndicator(),
-              const SizedBox(height: 16),
-              Text('Connecting to ${ops.active!.host}…', style: const TextStyle(color: AppColors.muted)),
-            ] else ...[
-              const IconBadge(Icons.cloud_off_rounded, color: AppColors.danger, size: 64),
-              const SizedBox(height: 16),
-              Text(ops.state == ConnState.unauthorized ? 'Pairing code rejected' : 'Desktop offline',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              Text(ops.lastError ?? 'Start the agent on your PC.', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
-              const SizedBox(height: 16),
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                OutlinedButton(onPressed: ops.refreshNow, child: const Text('Retry')),
-                const SizedBox(width: 10),
-                FilledButton(
-                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PairScreen(edit: ops.active))),
-                  child: const Text('Edit connection'),
+      final connecting = ops.state == ConnState.connecting || ops.state == ConnState.none;
+      return ListView(children: [
+        _header(ops),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 40, 16, 16),
+          child: connecting
+              ? Column(children: [
+                  const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2)),
+                  const SizedBox(height: 16),
+                  Text('Connecting to ${ops.active!.host}…', style: TextStyle(color: AppColors.muted)),
+                ])
+              : EmptyState(
+                  icon: Ic.plugOff,
+                  title: ops.state == ConnState.unauthorized ? 'Pairing code rejected' : 'Can’t reach your PC',
+                  message: ops.state == ConnState.unauthorized
+                      ? 'Enter the code shown in the agent window again.'
+                      : 'Make sure start_agent.bat is running and both devices are on the same Wi-Fi.',
+                  actionLabel: 'Edit connection',
+                  onAction: () => _push(PairScreen(edit: ops.active)),
                 ),
-              ]),
-            ],
-          ]),
         ),
-      );
+        if (!connecting) Center(child: TextButton(onPressed: ops.refreshNow, child: const Text('Try again'))),
+      ]);
     }
 
     final cpu = (s['cpu']['percent'] as num).toDouble();
     final mem = s['mem'];
     final ram = (mem['percent'] as num).toDouble();
     final gpus = (s['gpus'] as List);
+    final gpu = gpus.isNotEmpty ? (((gpus.first['util'] as num?) ?? 0).toDouble()) : null;
     final disks = (s['disks'] as List);
-    final mainDisk = disks.isNotEmpty ? disks.first : null;
     final battery = s['battery'];
 
-    return RefreshIndicator(
-      onRefresh: ops.refreshNow,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+    final body = <Widget>[
+      if (ops.state != ConnState.online)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: AppCard(
+            borderColor: AppColors.danger.withValues(alpha: 0.35),
+            child: Row(children: [
+              const Icon(Ic.plugOff, color: AppColors.danger, size: 20),
+              const SizedBox(width: 10),
+              Expanded(child: Text('Connection lost — showing the last reading.', style: TextStyle(fontSize: 13.5, color: AppColors.text))),
+            ]),
+          ),
+        ),
+      // ─── Live metrics ───
+      AppCard(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+        child: Column(children: [
+          Row(children: [
+            _BigMetric('CPU', cpu, AppColors.accent),
+            _BigMetric('Memory', ram, AppColors.blue),
+            if (gpu != null) _BigMetric('GPU', gpu, AppColors.purple),
+          ]),
+          const SizedBox(height: 18),
+          _LiveChart(ops.history),
+        ]),
+      ),
+      if (hasKey) ...[
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: AiButton(label: 'Health check', loading: _busy, icon: Ic.health, onPressed: () => _diagnose())),
+          const SizedBox(width: 10),
+          Expanded(
+            child: AiButton(
+              label: 'Ask about PC',
+              icon: Ic.ask,
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      final q = await promptText(context, 'Ask about your PC', hint: 'Why is my build slow?', maxLines: 3, action: 'Ask');
+                      if (q != null && q.trim().isNotEmpty) _diagnose(q);
+                    },
+            ),
+          ),
+        ]),
+      ],
+      Swap(
+        child: _diag == null
+            ? const SizedBox(key: ValueKey('n'), width: double.infinity)
+            : Padding(
+                key: ValueKey(_diag),
+                padding: const EdgeInsets.only(top: 12),
+                child: AiResultCard(title: 'Health check', text: _diag!, onClose: () => setState(() => _diag = null)),
+              ),
+      ),
+      const SectionHeader('Tools'),
+      GridView.count(
+        crossAxisCount: 4,
+        shrinkWrap: true,
+        padding: EdgeInsets.zero,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        childAspectRatio: 0.95,
         children: [
-          if (ops.state != ConnState.online)
+          _Tool(Ic.process, 'Processes', () => _push(const ProcessesScreen())),
+          _Tool(Ic.server, 'Servers', () => _push(const ServersScreen())),
+          _Tool(Ic.terminal, 'Terminal', () => _push(const TerminalScreen())),
+          _Tool(Ic.network, 'Network', () => _push(const NetworkScreen())),
+          _Tool(Ic.screen, 'Screen', () => _push(const ScreenshotScreen())),
+          _Tool(Ic.clipboard, 'Clipboard', () => showClipboardSheet(context)),
+          _Tool(Ic.launch, 'Open', () => showLaunchSheet(context)),
+          _Tool(Ic.power, 'Power', () => showPowerSheet(context)),
+        ],
+      ),
+      const SectionHeader('Activity'),
+      Row(children: [
+        Expanded(child: StatTile(label: 'Upload', value: fmtRate(s['net']['up']), icon: Ic.arrowUp)),
+        const SizedBox(width: 10),
+        Expanded(child: StatTile(label: 'Download', value: fmtRate(s['net']['down']), icon: Ic.arrowDown)),
+      ]),
+      const SizedBox(height: 10),
+      Row(children: [
+        Expanded(child: StatTile(label: 'Disk read', value: fmtRate(s['disk_io']['read']), icon: Ic.disk)),
+        const SizedBox(width: 10),
+        Expanded(child: StatTile(label: 'Disk write', value: fmtRate(s['disk_io']['write']), icon: Ic.disk)),
+      ]),
+      const SectionHeader('Drives'),
+      AppCard(
+        child: Column(children: [
+          for (var i = 0; i < disks.length; i++)
             Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: AppCard(
-                color: const Color(0xFFFEF2F2),
-                borderColor: const Color(0xFFFECACA),
+              padding: EdgeInsets.only(bottom: i < disks.length - 1 ? 16 : 0),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Text('${disks[i]['mount']}', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.text)),
+                  const Spacer(),
+                  Text('${fmtBytes(disks[i]['free'])} free of ${fmtBytes(disks[i]['total'])}', style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+                ]),
+                const SizedBox(height: 8),
+                UsageBar((disks[i]['percent'] as num) / 100),
+              ]),
+            ),
+        ]),
+      ),
+      if (s['cpu']['per_core'] is List && (s['cpu']['per_core'] as List).isNotEmpty) ...[
+        const SectionHeader('CPU cores'),
+        AppCard(
+          child: Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final c in (s['cpu']['per_core'] as List))
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 500),
+                width: 38,
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Color.lerp(AppColors.surface2, AppColors.accent, ((c as num) / 100).clamp(0, 1).toDouble()),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text('${c.round()}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c > 55 ? Colors.white : AppColors.text)),
+              ),
+          ]),
+        ),
+      ],
+      const SectionHeader('System'),
+      ListGroup(children: [
+        _info(Ic.cpu, 'Processor', '${s['cpu']['name']}'),
+        _info(Ic.cpu, 'Cores', '${s['cpu']['cores']} cores · ${s['cpu']['threads']} threads${s['cpu']['freq'] != null ? ' · ${((s['cpu']['freq'] as num) / 1000).toStringAsFixed(2)} GHz' : ''}'),
+        _info(Ic.memory, 'Memory', '${fmtBytes(mem['used'])} of ${fmtBytes(mem['total'])}'),
+        for (final g in gpus)
+          _info(Ic.gpu, 'Graphics', '${g['name']}${g['temp'] != null ? ' · ${(g['temp'] as num).round()}°C' : ''}${g['mem_total'] != null ? ' · ${fmtBytes(g['mem_used'] ?? 0)}/${fmtBytes(g['mem_total'])}' : ''}'),
+        _info(Ic.uptime, 'Uptime', fmtDuration((s['uptime'] as num).toInt())),
+        _info(Ic.process, 'Processes', '${s['process_count']}'),
+        if (battery != null)
+          _info(battery['plugged'] == true ? Ic.charging : Ic.battery, 'Battery',
+              '${(battery['percent'] as num).round()}%${battery['plugged'] == true ? ' · charging' : battery['secs_left'] != null ? ' · ${fmtDuration((battery['secs_left'] as num).toInt())} left' : ''}'),
+        _info(Ic.pc, 'Windows', '${s['os']}'),
+      ]),
+      if (ops.alerts.isNotEmpty) ...[
+        const SectionHeader('Alerts'),
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final a in ops.alerts.take(6))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Row(children: [
-                  const Icon(Icons.wifi_off_rounded, color: AppColors.danger),
+                  const Icon(Ic.warning, size: 16, color: AppColors.warning),
                   const SizedBox(width: 10),
-                  Expanded(child: Text('Connection lost — showing last data. ${ops.lastError ?? ''}', style: const TextStyle(fontSize: 13))),
+                  Expanded(child: Text(a, style: TextStyle(fontSize: 13, color: AppColors.text))),
                 ]),
               ),
-            ),
-          AppCard(
-            child: Column(children: [
-              Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-                RingGauge(value: cpu / 100, label: 'CPU', center: '${cpu.round()}%', color: _heat(cpu, AppColors.primary)),
-                RingGauge(value: ram / 100, label: 'RAM', center: '${ram.round()}%', color: _heat(ram, AppColors.violet)),
-                if (gpus.isNotEmpty)
-                  RingGauge(
-                      value: ((gpus.first['util'] as num?) ?? 0) / 100,
-                      label: 'GPU',
-                      center: '${((gpus.first['util'] as num?) ?? 0).round()}%',
-                      color: _heat(((gpus.first['util'] as num?) ?? 0).toDouble(), AppColors.teal))
-                else if (mainDisk != null)
-                  RingGauge(
-                      value: (mainDisk['percent'] as num) / 100,
-                      label: 'Disk ${mainDisk['mount']}',
-                      center: '${(mainDisk['percent'] as num).round()}%',
-                      color: _heat((mainDisk['percent'] as num).toDouble(), AppColors.warning)),
-              ]),
-              const SizedBox(height: 16),
-              _LiveChart(ops.history),
-              const SizedBox(height: 6),
-              const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(Icons.circle, size: 9, color: AppColors.primary),
-                SizedBox(width: 4),
-                Text('CPU', style: TextStyle(fontSize: 11.5)),
-                SizedBox(width: 14),
-                Icon(Icons.circle, size: 9, color: AppColors.violet),
-                SizedBox(width: 4),
-                Text('RAM', style: TextStyle(fontSize: 11.5)),
-                SizedBox(width: 14),
-                Icon(Icons.circle, size: 9, color: AppColors.teal),
-                SizedBox(width: 4),
-                Text('GPU', style: TextStyle(fontSize: 11.5)),
-              ]),
-            ]),
-          ),
-          if (hasKey) ...[
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(child: AiButton(label: 'AI diagnose', loading: _busy, icon: Icons.health_and_safety_rounded, onPressed: () => _diagnose())),
-              const SizedBox(width: 10),
-              Expanded(
-                child: AiButton(
-                  label: 'Ask about PC',
-                  icon: Icons.forum_rounded,
-                  onPressed: _busy
-                      ? null
-                      : () async {
-                          final q = await promptText(context, 'Ask about your PC', hint: 'Why is my build slow? Which app uses most memory?', maxLines: 3, action: 'Ask');
-                          if (q != null && q.trim().isNotEmpty) _diagnose(q);
-                        },
-                ),
-              ),
-            ]),
-          ],
-          if (_diag != null) ...[
-            const SizedBox(height: 12),
-            AiResultCard(title: 'System diagnosis', text: _diag!, onClose: () => setState(() => _diag = null)),
-          ],
-          const SectionHeader('Tools'),
-          GridView.count(
-            crossAxisCount: 4,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 0.9,
-            children: [
-              _Tool(Icons.view_list_rounded, 'Processes', AppColors.primary, () => _push(context, const ProcessesScreen())),
-              _Tool(Icons.dns_rounded, 'Servers', AppColors.success, () => _push(context, const ServersScreen())),
-              _Tool(Icons.terminal_rounded, 'Terminal', AppColors.text, () => _push(context, const TerminalScreen())),
-              _Tool(Icons.lan_rounded, 'Network', AppColors.info, () => _push(context, const NetworkScreen())),
-              _Tool(Icons.power_settings_new_rounded, 'Power', AppColors.danger, () => showPowerSheet(context)),
-              _Tool(Icons.screenshot_monitor_rounded, 'Screen', AppColors.violet, () => _push(context, const ScreenshotScreen())),
-              _Tool(Icons.content_paste_rounded, 'Clipboard', AppColors.warning, () => showClipboardSheet(context)),
-              _Tool(Icons.rocket_launch_rounded, 'Launch', AppColors.pink, () => showLaunchSheet(context)),
-            ],
-          ),
-          const SectionHeader('Details'),
-          AppCard(
-            child: Column(children: [
-              _row(Icons.memory_rounded, 'Processor', '${s['cpu']['name']}'),
-              _row(Icons.developer_board_rounded, 'Cores',
-                  '${s['cpu']['cores']} cores · ${s['cpu']['threads']} threads${s['cpu']['freq'] != null ? ' · ${((s['cpu']['freq'] as num) / 1000).toStringAsFixed(2)} GHz' : ''}'),
-              _row(Icons.sd_storage_rounded, 'Memory', '${fmtBytes(mem['used'])} / ${fmtBytes(mem['total'])}'),
-              if ((mem['swap_total'] as num) > 0) _row(Icons.swap_horiz_rounded, 'Swap', '${fmtBytes(mem['swap_used'])} / ${fmtBytes(mem['swap_total'])}'),
-              for (final g in gpus)
-                _row(Icons.videogame_asset_rounded, 'GPU',
-                    '${g['name']}${g['temp'] != null ? ' · ${(g['temp'] as num).round()}°C' : ''}${g['mem_total'] != null ? ' · ${fmtBytes(g['mem_used'] ?? 0)}/${fmtBytes(g['mem_total'])}' : ''}'),
-              _row(Icons.timer_outlined, 'Uptime', fmtDuration((s['uptime'] as num).toInt())),
-              _row(Icons.apps_rounded, 'Processes', '${s['process_count']}'),
-              if (battery != null)
-                _row(battery['plugged'] == true ? Icons.battery_charging_full_rounded : Icons.battery_std_rounded, 'Battery',
-                    '${(battery['percent'] as num).round()}%${battery['plugged'] == true ? ' · plugged in' : battery['secs_left'] != null ? ' · ${fmtDuration((battery['secs_left'] as num).toInt())} left' : ''}'),
-              _row(Icons.computer_rounded, 'System', '${s['os']}'),
-            ]),
-          ),
-          const SectionHeader('Network & disk I/O'),
-          Row(children: [
-            Expanded(child: StatTile(label: 'Upload', value: fmtRate(s['net']['up']), icon: Icons.north_rounded, color: AppColors.pink)),
-            const SizedBox(width: 10),
-            Expanded(child: StatTile(label: 'Download', value: fmtRate(s['net']['down']), icon: Icons.south_rounded, color: AppColors.info)),
           ]),
-          const SizedBox(height: 10),
-          Row(children: [
-            Expanded(child: StatTile(label: 'Disk read', value: fmtRate(s['disk_io']['read']), icon: Icons.file_download_outlined, color: AppColors.teal)),
-            const SizedBox(width: 10),
-            Expanded(child: StatTile(label: 'Disk write', value: fmtRate(s['disk_io']['write']), icon: Icons.file_upload_outlined, color: AppColors.warning)),
-          ]),
-          const SectionHeader('Drives'),
-          AppCard(
-            child: Column(children: [
-              for (final dk in disks)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      const Icon(Icons.storage_rounded, size: 18, color: AppColors.muted),
-                      const SizedBox(width: 8),
-                      Text('${dk['mount']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                      Text('  ${dk['fs']}', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-                      const Spacer(),
-                      Text('${fmtBytes(dk['free'])} free of ${fmtBytes(dk['total'])}', style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
-                    ]),
-                    const SizedBox(height: 8),
-                    UsageBar((dk['percent'] as num) / 100),
-                  ]),
-                ),
-            ]),
+        ),
+      ],
+    ];
+
+    return RefreshIndicator(
+      color: AppColors.ink,
+      onRefresh: ops.refreshNow,
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 32),
+        children: [
+          _header(ops),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: staggered(body)),
           ),
-          if (s['cpu']['per_core'] is List && (s['cpu']['per_core'] as List).isNotEmpty) ...[
-            const SectionHeader('CPU cores'),
-            AppCard(
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final c in (s['cpu']['per_core'] as List))
-                    Container(
-                      width: 38,
-                      height: 38,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: _heat((c as num).toDouble(), AppColors.primary).withValues(alpha: 0.08 + (c / 100) * 0.5),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text('${c.round()}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-                    ),
-                ],
-              ),
-            ),
-          ],
-          if (ops.alerts.isNotEmpty) ...[
-            const SectionHeader('Alerts'),
-            AppCard(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                for (final a in ops.alerts.take(6))
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(children: [
-                      const Icon(Icons.warning_amber_rounded, size: 16, color: AppColors.warning),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(a, style: const TextStyle(fontSize: 13))),
-                    ]),
-                  ),
-              ]),
-            ),
-          ],
         ],
       ),
     );
   }
 
-  void _push(BuildContext c, Widget w) => Navigator.push(c, MaterialPageRoute(builder: (_) => w));
-
-  Color _heat(double v, Color base) => v >= 90 ? AppColors.danger : (v >= 75 ? AppColors.warning : base);
-
-  Widget _row(IconData i, String k, String v) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+  Widget _info(IconData i, String k, String v) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(i, size: 18, color: AppColors.muted),
-          const SizedBox(width: 10),
-          SizedBox(width: 84, child: Text(k, style: const TextStyle(color: AppColors.muted, fontSize: 13))),
-          Expanded(child: Text(v, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500))),
+          Icon(i, size: 19, color: AppColors.muted),
+          const SizedBox(width: 15),
+          SizedBox(width: 88, child: Text(k, style: TextStyle(color: AppColors.muted, fontSize: 14))),
+          Expanded(child: Text(v, textAlign: TextAlign.right, style: TextStyle(fontSize: 14, color: AppColors.text, fontWeight: FontWeight.w500))),
         ]),
       );
+}
+
+class _BigMetric extends StatelessWidget {
+  final String label;
+  final double value;
+  final Color color;
+  const _BigMetric(this.label, this.value, this.color);
+  @override
+  Widget build(BuildContext context) {
+    final hot = value >= 90;
+    return Expanded(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Dot(color, size: 7),
+          const SizedBox(width: 6),
+          Text(label, style: TextStyle(fontSize: 12.5, color: AppColors.muted, fontWeight: FontWeight.w500)),
+        ]),
+        const SizedBox(height: 4),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          AnimatedCount(value,
+              style: TextStyle(fontSize: 32, fontWeight: FontWeight.w600, letterSpacing: -1.4, color: hot ? AppColors.danger : AppColors.text, height: 1.1)),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4, left: 1),
+            child: Text('%', style: TextStyle(fontSize: 15, color: AppColors.muted, fontWeight: FontWeight.w500)),
+          ),
+        ]),
+      ]),
+    );
+  }
 }
 
 class _Tool extends StatelessWidget {
   final IconData icon;
   final String label;
-  final Color color;
   final VoidCallback onTap;
-  const _Tool(this.icon, this.label, this.color, this.onTap);
+  const _Tool(this.icon, this.label, this.onTap);
   @override
   Widget build(BuildContext context) => AppCard(
+        radius: 18,
         padding: const EdgeInsets.all(6),
         onTap: onTap,
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          IconBadge(icon, color: color, size: 38),
-          const SizedBox(height: 6),
-          Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+          Icon(icon, size: 23, color: AppColors.text),
+          const SizedBox(height: 8),
+          Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.text), maxLines: 1, overflow: TextOverflow.ellipsis),
         ]),
       );
 }
@@ -460,21 +475,24 @@ class _LiveChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final data = history.length > 120 ? history.sublist(history.length - 120) : history;
     if (data.length < 2) {
-      return const SizedBox(height: 120, child: Center(child: Text('Collecting data…', style: TextStyle(color: AppColors.muted))));
+      return SizedBox(height: 110, child: Center(child: Text('Collecting data…', style: TextStyle(color: AppColors.muted))));
     }
-    LineChartBarData line(List<FlSpot> s, Color c) => LineChartBarData(
+    LineChartBarData line(List<FlSpot> s, Color c, {bool fill = false}) => LineChartBarData(
           spots: s,
           isCurved: true,
           preventCurveOverShooting: true,
-          curveSmoothness: 0.2,
+          curveSmoothness: 0.25,
           color: c,
           barWidth: 2,
           dotData: const FlDotData(show: false),
-          belowBarData: BarAreaData(show: true, color: c.withValues(alpha: 0.07)),
+          belowBarData: BarAreaData(
+            show: fill,
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.withValues(alpha: 0.18), c.withValues(alpha: 0)]),
+          ),
         );
     final hasGpu = data.any((e) => e.gpu != null);
     return SizedBox(
-      height: 120,
+      height: 110,
       child: LineChart(
         LineChartData(
           minY: 0,
@@ -485,16 +503,16 @@ class _LiveChart extends StatelessWidget {
           gridData: FlGridData(
             show: true,
             drawVerticalLine: false,
-            horizontalInterval: 25,
-            getDrawingHorizontalLine: (_) => const FlLine(color: Color(0xFFF0F1F5), strokeWidth: 1),
+            horizontalInterval: 50,
+            getDrawingHorizontalLine: (_) => FlLine(color: AppColors.border, strokeWidth: 1, dashArray: [3, 4]),
           ),
           borderData: FlBorderData(show: false),
           titlesData: const FlTitlesData(show: false),
           lineTouchData: const LineTouchData(enabled: false),
           lineBarsData: [
-            line([for (var i = 0; i < data.length; i++) FlSpot(i.toDouble(), data[i].cpu)], AppColors.primary),
-            line([for (var i = 0; i < data.length; i++) FlSpot(i.toDouble(), data[i].mem)], AppColors.violet),
-            if (hasGpu) line([for (var i = 0; i < data.length; i++) FlSpot(i.toDouble(), data[i].gpu ?? 0)], AppColors.teal),
+            line([for (var i = 0; i < data.length; i++) FlSpot(i.toDouble(), data[i].mem)], AppColors.blue),
+            if (hasGpu) line([for (var i = 0; i < data.length; i++) FlSpot(i.toDouble(), data[i].gpu ?? 0)], AppColors.purple),
+            line([for (var i = 0; i < data.length; i++) FlSpot(i.toDouble(), data[i].cpu)], AppColors.accent, fill: true),
           ],
         ),
         duration: Duration.zero,
