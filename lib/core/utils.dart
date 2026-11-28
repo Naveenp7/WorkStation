@@ -196,6 +196,11 @@ ParsedTask parseQuickTask(String input) {
     date = d;
   }
   if (recurrence != 'none' && date == null) date = t0;
+  if (recurrence == 'weekdays' && date != null) {
+    while (date!.weekday > 5) {
+      date = date!.add(const Duration(days: 1));
+    }
+  }
 
   final title = s.replaceAll(RegExp(r'\s+'), ' ').trim();
   return ParsedTask(title.isEmpty ? input.trim() : title,

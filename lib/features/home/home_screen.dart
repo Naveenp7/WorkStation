@@ -69,11 +69,15 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            AnimatedCount(doneToday, style: TextStyle(fontSize: 40, fontWeight: FontWeight.w600, letterSpacing: -1.6, color: AppColors.text, height: 1)),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4, left: 4),
-              child: Text(' of $totalToday done', style: TextStyle(fontSize: 15, color: AppColors.muted, fontWeight: FontWeight.w500)),
-            ),
+            if (totalToday == 0)
+              Text('A clear day', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: -0.9, color: AppColors.text, height: 1.1))
+            else ...[
+              AnimatedCount(doneToday, style: TextStyle(fontSize: 40, fontWeight: FontWeight.w600, letterSpacing: -1.6, color: AppColors.text, height: 1)),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4, left: 4),
+                child: Text(' of $totalToday done today', style: TextStyle(fontSize: 15, color: AppColors.muted, fontWeight: FontWeight.w500)),
+              ),
+            ],
             const Spacer(),
             if (work.overdueTasks.isNotEmpty) Pill('${work.overdueTasks.length} overdue', color: AppColors.danger),
           ]),

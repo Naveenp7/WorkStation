@@ -82,7 +82,11 @@ class TaskTile extends StatelessWidget {
         _Meta(
           null,
           fmtDayTime(task.due!, withTime: task.hasTime),
-          task.isOverdue ? AppColors.danger : (sameDay(task.due!, DateTime.now()) ? AppColors.accent : AppColors.muted),
+          task.isDone
+              ? AppColors.faint
+              : task.isOverdue
+                  ? AppColors.danger
+                  : (sameDay(task.due!, DateTime.now()) ? AppColors.accent : AppColors.muted),
         ),
       if (task.recurrence != 'none') _Meta(Ic.repeat, '', AppColors.muted),
       if (task.reminderAt != null && !task.isDone) _Meta(Ic.bell, '', AppColors.muted),
@@ -235,6 +239,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
           textCapitalization: TextCapitalization.sentences,
           onChanged: (v) => setState(() => _preview = v.trim().isEmpty ? null : parseQuickTask(v)),
           onSubmitted: (_) => _submit(),
+          onEditingComplete: () {}, // keep the keyboard open for rapid entry
           decoration: InputDecoration(
             hintText: widget.hint,
             prefixIcon: Icon(Ic.add, size: 20, color: AppColors.muted),
