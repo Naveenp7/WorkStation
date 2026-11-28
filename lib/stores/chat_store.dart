@@ -93,7 +93,10 @@ class ChatStore extends ChangeNotifier {
     try {
       final history = <Map<String, dynamic>>[];
       final prior = c.messages.where((m) => !m.error).toList();
-      final start = prior.length > 21 ? prior.length - 21 : 0;
+      var start = prior.length > 21 ? prior.length - 21 : 0;
+      while (start < prior.length - 1 && prior[start].role != 'user') {
+        start++;
+      }
       for (final m in prior.sublist(start)) {
         history.add({
           'role': m.role,
