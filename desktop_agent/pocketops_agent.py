@@ -269,11 +269,16 @@ SAMPLER = Sampler()
 
 # ───────────────────────────── system info ─────────────────────────────
 
+VIRTUAL_IFACES = ("vethernet", "wsl", "hyper-v", "virtualbox", "vmware", "vmnet", "loopback", "docker", "tailscale", "zerotier")
+
+
 def local_ips():
     ips = []
     for name, addrs in psutil.net_if_addrs().items():
         for a in addrs:
             if a.family == socket.AF_INET and not a.address.startswith("127.") and not a.address.startswith("169.254"):
+                if any(v in name.lower() for v in VIRTUAL_IFACES):
+                    continue  # WSL, Hyper-V, VPN and VM adapters can't be reached from the phone
                 ips.append({"iface": name, "ip": a.address})
     return ips
 
